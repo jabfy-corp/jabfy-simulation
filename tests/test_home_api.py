@@ -356,3 +356,12 @@ def test_a_bus_policy_rejection_does_not_execute_manual_control(house_api):
     assert "test_explicit_deny" in response.json()["reason"]
     assert len(runner.transport_calls) == before
     assert runner.bus_runner.audit.verify()
+def test_daylight_is_external_context(house_api):
+    client = house_api.client
+    home = client.get("/api/home").json()
+    assert client.get("/api/ai/context").json()["environment"] == {"daylight": "day"}
+    home["daylight"] = "night"
+    assert client.put("/api/home", json=home).status_code == 200
+    assert client.get("/api/ai/context").json()["environment"] == {"daylight": "night"}
+    home["daylight"] = "invalid"
+    assert client.put("/api/home", json=home).status_code == 422

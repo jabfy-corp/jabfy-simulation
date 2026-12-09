@@ -38,6 +38,12 @@ Servie par `sim/dashboard/app.py`. Les routes qui modifient l'état refusent les
 
 La liste de référence est servie par `GET /api/catalog`.
 
+## Maison 3D et panneau IA
+
+Le simulateur s’ouvre seul dans le navigateur ou dans l’onglet **Maison 3D** du Desktop. Dans le Desktop, il reprend le logo et suit le thème de la fenêtre. En utilisation autonome, le bouton de thème mémorise la préférence du navigateur. Le réglage **jour/nuit** modifie l’éclairage extérieur de la scène et l’information transmise à Core par `GET /api/ai/context`. Changer le thème de l’interface conserve l’heure simulée.
+
+Le panneau IA affiche la réponse textuelle de Core pour les questions d’état et les commandes. Il récupère la version vocale via `GET /api/ai/runs/{run_id}/audio`. Cette route relaie le WAV de la réponse existante et permet de la réécouter.
+
 ## MQTT
 
 - Télémétrie : `zigbee2mqtt/<id>`

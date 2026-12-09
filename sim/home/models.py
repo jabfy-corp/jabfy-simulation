@@ -73,6 +73,7 @@ class Automation(HouseModel):
 
 
 class Home(HouseModel):
+    daylight: Literal["day", "night"] = "day"
     schema_version: Literal[1] = 1
     id: Slug
     name: Name

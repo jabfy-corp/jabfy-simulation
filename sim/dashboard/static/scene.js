@@ -17,7 +17,7 @@ export class HouseScene {
     this.home = { rooms: [], devices: [] };
     this.selected = null;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#e8ebde");
+    this.scene.background = new THREE.Color("#dce4ef");
     this.camera = new THREE.PerspectiveCamera(43, 1, 0.05, 500);
     this.camera.position.set(12, 13, 15);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -34,7 +34,8 @@ export class HouseScene {
     this.controls.maxPolarAngle = Math.PI / 2.1;
     this.controls.minDistance = 3;
     this.controls.maxDistance = 160;
-    this.scene.add(new THREE.HemisphereLight(0xfff6de, 0x819474, 1.65));
+    this.skyLight = new THREE.HemisphereLight(0xfff6de, 0x819474, 1.65);
+    this.scene.add(this.skyLight);
     const sun = new THREE.DirectionalLight(0xfff9e6, 2.4);
     sun.position.set(10, 18, 8);
     sun.castShadow = true;
@@ -42,9 +43,10 @@ export class HouseScene {
     Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 80 });
     sun.shadow.normalBias = 0.04;
     this.scene.add(sun);
+    this.sun = sun;
     this.house = new THREE.Group();
     this.scene.add(this.house);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), this.material("#dde3d0"));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), this.material("#c7d0de"));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.15;
     ground.receiveShadow = true;
@@ -83,6 +85,10 @@ export class HouseScene {
 
   setHome(home, { fit = false } = {}) {
     this.home = home;
+    const night = home.daylight === "night";
+    this.scene.background.set(night ? "#18243d" : "#dce4ef");
+    this.skyLight.visible = !night;
+    this.sun.visible = !night;
     this.house.traverse((item) => {
       item.geometry?.dispose();
       const materials = Array.isArray(item.material) ? item.material : [item.material];

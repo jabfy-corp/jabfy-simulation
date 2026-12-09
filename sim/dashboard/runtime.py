@@ -179,6 +179,7 @@ class Dashboard:
                 inventory.append(entry)
             return {
                 "schema_version": 1, "simulation": True, "revision": self.revision,
+                "environment": {"daylight": self.home.daylight},
                 "status": self._status,
                 "home": {"id": self.home.id, "name": self.home.name,
                          "rooms": [room.model_dump() for room in self.home.rooms]},
