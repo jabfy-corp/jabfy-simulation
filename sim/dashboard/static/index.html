@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light">
-    <meta name="theme-color" content="#f3f4ec">
+    <meta name="color-scheme" content="light dark">
+    <script src="/static/theme.js"></script>
     <title>JABFY · Maison simulée</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/app.css">
@@ -14,15 +14,41 @@
   <body>
     <a class="skip-link" href="#main">Aller au contenu</a>
     <header class="site-header">
-      <a class="brand" href="/" aria-label="JABFY, accueil du simulateur"><span class="brand-mark" aria-hidden="true">⌘</span> JABFY <span class="brand-context">/ Simulation</span></a>
-      <div class="header-actions"><span id="connection" class="connection" role="status">Connexion…</span><button id="save-home" class="primary" disabled>Enregistrer la maison</button></div>
+      <a class="brand" href="/" aria-label="JABFY, accueil du simulateur"><svg width="26" height="26" viewBox="0 0 600 543" aria-hidden="true"><g
+        transform="translate(0.000000,543.000000) scale(0.100000,-0.100000)"
+        fill="currentColor"
+        stroke="none"
+      >
+        <path d="M3471 4879 c-353 -43 -660 -261 -811 -574 -153 -320 -126 -694 70
+-986 56 -82 177 -203 259 -259 79 -53 207 -113 286 -134 33 -9 115 -23 181
+-31 198 -24 314 -77 438 -200 130 -129 174 -240 186 -470 10 -188 24 -247 87
+-375 39 -80 60 -108 137 -185 102 -101 182 -153 301 -192 71 -24 95 -27 220
+-27 124 0 149 3 217 26 380 127 599 511 503 883 -21 84 -85 209 -142 280 -92
+114 -215 193 -410 266 -207 77 -366 244 -428 449 -25 84 -29 210 -12 320 33
+202 31 333 -8 484 -56 216 -207 430 -390 553 -203 137 -456 201 -684 172z"/>
+        <path d="M1385 4541 c-236 -59 -425 -236 -501 -467 -26 -80 -29 -102 -28 -219
+1 -111 4 -141 26 -208 141 -424 616 -614 1012 -404 150 80 274 230 332 402 22
+67 27 99 28 200 0 73 -4 142 -13 175 -16 65 -68 182 -105 236 -65 96 -192 201
+-299 249 -126 55 -315 70 -452 36z"/>
+        <path d="M2545 2761 c-546 -90 -938 -604 -877 -1151 29 -262 128 -467 308
+-641 216 -208 455 -299 751 -286 268 11 482 105 674 297 167 166 251 326 295
+558 13 67 15 120 11 232 -7 179 -33 282 -106 429 -131 264 -381 467 -668 542
+-87 22 -303 34 -388 20z"/>
+      </g></svg> Jabfy <span class="brand-context">Simulation</span></a>
+      <div class="header-actions"><span id="connection" class="connection" role="status">Connexion…</span><button id="interface-theme" class="theme-button" type="button" aria-label="Thème sombre" aria-pressed="false" title="Thème sombre" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path class="moon" d="M21 12.8A9 9 0 0 1 11.2 3a7 7 0 1 0 9.8 9.8Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg>
+      </button><button id="save-home" class="primary" disabled>Enregistrer la maison</button></div>
     </header>
     <main id="main">
-      <div class="workspace-heading"><div><p class="eyebrow">Un espace pour expérimenter</p><h1 id="home-title">Votre maison simulée</h1></div><p id="save-status" class="save-status" role="status">Chargement de la maison…</p></div>
+      <div class="workspace-heading"><div><h1 id="home-title">Votre maison simulée</h1></div><p id="save-status" class="save-status" role="status">Chargement de la maison…</p></div>
       <div id="notice" class="notice" role="status" hidden></div>
       <div class="workspace">
         <section class="scene-panel" aria-label="Vue 3D de la maison">
-          <div class="scene-toolbar"><div class="segmented" aria-label="Mode de navigation"><button id="orbit-mode" class="active" aria-pressed="true">Vue d’ensemble</button><button id="visit-mode" aria-pressed="false">Visiter</button></div><button id="fit-view" class="quiet-button">Recentrer</button></div>
+          <div class="scene-toolbar">
+            <div class="segmented" aria-label="Mode de navigation"><button id="orbit-mode" class="active" aria-pressed="true">Vue d’ensemble</button><button id="visit-mode" aria-pressed="false">Visiter</button></div>
+            <button type="button" id="toggle-night" class="quiet-button" aria-pressed="false" disabled>Nuit simulée</button>
+            <button id="fit-view" class="quiet-button">Recentrer</button>
+          </div>
           <div id="scene" class="scene"><p class="scene-loading" id="scene-loading">Construction de la maison…</p></div>
           <div id="room-shortcuts" class="room-shortcuts" aria-label="Visiter une pièce"></div>
           <div class="scene-caption"><span id="navigation-help">Glissez pour tourner · Molette pour zoomer · Cliquez sur un appareil</span><span class="live-label" id="scene-status">États en attente</span></div>
@@ -32,9 +58,10 @@
         <aside class="inspector" aria-label="Édition et contrôle">
           <div class="tabs" role="tablist" aria-label="Panneaux"><button id="tab-home" role="tab" aria-selected="true" aria-controls="panel-home" data-tab="home">Maison</button><button id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" data-tab="device" tabindex="-1">Appareil</button><button id="tab-ai" role="tab" aria-selected="false" aria-controls="panel-ai" data-tab="ai" tabindex="-1">IA</button></div>
           <section id="panel-home" class="tab-panel" role="tabpanel" aria-labelledby="tab-home">
-            <div class="panel-heading"><h2>Composer la maison</h2><span class="tag">1 niveau</span></div>
+            <div class="panel-heading"><h2>Composer la maison</h2></div>
             <p class="muted small">Modifiez le plan, puis enregistrez pour appliquer la configuration à la simulation.</p>
             <label class="field">Nom de la maison<input id="home-name" maxlength="100" autocomplete="off"></label>
+            <label class="field">Lumière extérieure<select id="home-daylight"><option value="day">Jour</option><option value="night">Nuit</option></select></label>
             <div class="subheading"><h3>Pièces</h3><button id="add-room" class="small-button">+ Ajouter</button></div>
             <label class="field">Pièce à modifier<select id="room-select"></select></label>
             <form id="room-form" class="form-grid"></form>
@@ -59,14 +86,14 @@
             <p class="muted small">L’IA reçoit l’inventaire de la maison, les états et les commandes disponibles. Jabfy Core exécute ses actions après vérification par le bus.</p>
             <div class="subheading"><h3>Connexion à Jabfy Core</h3><button id="refresh-ai" class="small-button">Actualiser</button></div><p id="ai-status" class="muted small" role="status">Ouvrez ce panneau pour vérifier les modèles disponibles.</p>
             <form id="ai-form" class="stack"><label class="field">Modèle<select id="ai-model" required><option value="">Aucun modèle chargé</option></select></label><label class="field">Que souhaitez-vous ?<textarea id="ai-prompt" rows="4" maxlength="4000" placeholder="Allume les lampes du salon." required></textarea></label><button id="ask-ai" type="submit" class="primary" disabled>Envoyer à Jabfy Core</button></form>
-            <div id="ai-proposal" class="proposal" hidden><h3>Raisonnement de Jabfy Core</h3><p id="ai-explanation" class="small"></p><ol id="ai-commands"></ol></div><p id="ai-feedback" class="feedback" role="status"></p>
+            <div id="ai-proposal" class="proposal" hidden><h3>Réponse de Jabfy</h3><p id="ai-explanation" class="small"></p><audio id="ai-audio" controls aria-label="Réponse vocale de Jabfy" hidden></audio><ol id="ai-commands"></ol></div><p id="ai-feedback" class="feedback" role="status"></p>
             <details class="inventory-details"><summary>Inventaire transmis à l’IA</summary><p class="muted tiny">Données du simulateur et capacités réellement disponibles.</p><pre id="ai-context">Inventaire non chargé.</pre></details>
           </section>
         </aside>
       </div>
-      <section class="activity" aria-label="Journal de la simulation"><details open><summary><span>Le fil de la simulation</span><span id="event-summary" class="muted tiny">En attente</span></summary><ol id="events" class="events"><li class="muted small">Les actions et changements d’état apparaîtront ici.</li></ol></details></section>
+      <section class="activity" aria-label="Journal de la simulation"><details open><summary><span>Journal de la simulation</span><span id="event-summary" class="muted tiny">En attente</span></summary><ol id="events" class="events"><li class="muted small">Les actions et changements d’état apparaîtront ici.</li></ol></details></section>
     </main>
-    <footer><span>JABFY SIM · Prototype local</span><span id="simulation-summary">Appareils virtuels, états réels du simulateur.</span></footer>
+    <footer><span id="simulation-summary">Appareils virtuels, états réels du simulateur.</span></footer>
     <noscript><p class="notice">Activez JavaScript pour éditer et visiter la maison.</p></noscript>
   </body>
 </html>

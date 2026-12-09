@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -114,6 +114,11 @@ def create_app(runner: Any, *, home=None, store=None, runner_factory=None,
     @app.get("/api/ai/runs/{run_id}")
     def run(run_id: str = PathParam(pattern=r"^[0-9a-f-]{36}$")):
         return core.request(f"/prompts/{run_id}")
+
+    @app.get("/api/ai/runs/{run_id}/audio", response_class=Response)
+    def reply_audio(run_id: str = PathParam(pattern=r"^[0-9a-f-]{36}$")):
+        return Response(core.reply_audio(run_id), media_type="audio/wav",
+                        headers={"Cache-Control": "private, no-store"})
 
     @app.get("/", include_in_schema=False)
     def index():

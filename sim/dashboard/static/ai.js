@@ -14,6 +14,7 @@ export class AIInspector {
     this.loading = false;
     this.busy = false;
     this.runId = null;
+    this.audioUrl = null;
     this.modelsAvailable = false;
     $("refresh-ai").addEventListener("click", () => this.refresh());
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
@@ -57,6 +58,13 @@ export class AIInspector {
 
   async send() {
     if (this.busy || this.getDirty() || !$("ai-form").reportValidity()) return;
+    this.runId = null;
+    const player = $("ai-audio");
+    player.pause();
+    player.hidden = true;
+    player.removeAttribute("src");
+    if (this.audioUrl) URL.revokeObjectURL(this.audioUrl);
+    this.audioUrl = null;
     this.busy = true; $("ai-proposal").hidden = true;
     this.update(); feedback("ai-feedback", "Consigne envoyée à Jabfy Core…");
     try {
@@ -72,8 +80,25 @@ export class AIInspector {
       if (run.status === "completed") feedback("ai-feedback", `${run.steps.length} action${run.steps.length > 1 ? "s" : ""} exécutée${run.steps.length > 1 ? "s" : ""}.`);
       else if (run.status === "no_action") feedback("ai-feedback", "Jabfy Core n’a lancé aucune action.");
       else feedback("ai-feedback", `Arrêt : ${run.error || "la séquence n’a pas abouti."}`, true);
+      if (run.audio_url) void this.playReply(id);
     } catch (error) { feedback("ai-feedback", error.message, true); }
     finally { this.busy = false; this.update(); this.onAction?.(); }
+  }
+
+  async playReply(id) {
+    try {
+      const response = await fetch(`/api/ai/runs/${encodeURIComponent(id)}/audio`);
+      if (!response.ok) throw new Error("Audio indisponible.");
+      const blob = await response.blob();
+      if (this.runId !== id) return;
+      this.audioUrl = URL.createObjectURL(blob);
+      const player = $("ai-audio");
+      player.src = this.audioUrl;
+      player.hidden = false;
+      await player.play().catch(() => {}); // Manual play remains available.
+    } catch {
+      if (this.runId === id) feedback("ai-feedback", "Synthèse vocale indisponible.", true);
+    }
   }
 
   render(run) {
@@ -81,7 +106,7 @@ export class AIInspector {
       feedback("ai-feedback", "Jabfy Core analyse la maison…");
       return;
     }
-    text($("ai-explanation"), run.explanation || "");
+    text($("ai-explanation"), run.reply || run.explanation || "");
     $("ai-commands").replaceChildren();
     for (const step of run.steps) {
       const device = this.getHome()?.devices.find((d) => d.id === step.device_id);

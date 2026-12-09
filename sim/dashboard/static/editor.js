@@ -44,7 +44,15 @@ export class HouseEditor {
     if (notify) this.onSelect(this.selected);
   }
 
+  setDaylight(daylight) {
+    if (!this.home) return;
+    this.home.daylight = daylight;
+    $("home-daylight").value = daylight;
+    this.changed();
+  }
+
   bind() {
+    $("home-daylight").addEventListener("change", (event) => this.setDaylight(event.target.value));
     $("home-name").addEventListener("change", (event) => {
       if (!this.home) return;
       this.home.name = event.target.value.trim();
@@ -149,6 +157,7 @@ export class HouseEditor {
 
   render() {
     $("home-name").value = this.home.name;
+    $("home-daylight").value = this.home.daylight ?? "day";
     options($("room-select"), this.home.rooms.map((room) => ({ value: room.id, label: room.name })), this.roomId);
     this.renderRoom(); this.renderDeviceList(); this.renderDevice(); this.renderAutomations();
     $("add-device").disabled = !this.home.rooms.length;

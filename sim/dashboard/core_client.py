@@ -28,3 +28,10 @@ class CoreClient:
             raise HTTPException(502, f"Jabfy Core : {detail}") from exc
         except (URLError, OSError, ValueError) as exc:
             raise HTTPException(503, "Jabfy Core est indisponible. Démarrez-le pour utiliser l’IA.") from exc
+
+    def reply_audio(self, run_id: str) -> bytes:
+        try:
+            with urlopen(f"{self.base_url}/prompts/{run_id}/audio", timeout=125) as response:
+                return response.read()
+        except (URLError, OSError) as exc:
+            raise HTTPException(503, "La réponse vocale est indisponible.") from exc

@@ -77,6 +77,9 @@ try {
 
 $("orbit-mode").addEventListener("click", () => scene?.fit());
 $("fit-view").addEventListener("click", () => scene?.fit());
+$("toggle-night").addEventListener("click", () => {
+  if (editor?.home && !saving) editor.setDaylight(editor.home.daylight === "night" ? "day" : "night");
+});
 $("visit-mode").addEventListener("click", () => scene?.visit(editor?.roomId));
 for (const button of $("walk-pad").querySelectorAll("button")) {
   button.addEventListener("pointerdown", (event) => {
@@ -97,6 +100,8 @@ function selectDevice(device) {
 function draftChanged(home, dirty) {
   userError = "";
   scene?.setHome(home);
+  $("toggle-night").disabled = saving;
+  $("toggle-night").setAttribute("aria-pressed", String(home.daylight === "night"));
   $("scene-empty").hidden = Boolean(home.rooms.length);
   $("save-home").disabled = !dirty || saving;
   $("save-status").dataset.dirty = String(dirty);
@@ -136,6 +141,7 @@ async function saveHome() {
     text($("save-status"), "Modifications conservées dans l’éditeur.");
   } finally {
     saving = false;
+    $("toggle-night").disabled = false;
     document.querySelector(".inspector").inert = false;
     $("save-home").disabled = !editor.dirty;
     refreshSoon();
