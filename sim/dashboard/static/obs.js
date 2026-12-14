@@ -75,12 +75,12 @@ export class Observation {
     const state = live.last || {};
     const plan = final.plan ?? state.plan;
     const verdicts = final.verdicts || state.verdicts || [];
-    const { ok, refused } = commandCounts(verdicts);
+    const { ok, confirm, refused, fail } = commandCounts(verdicts);
     const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
     let outcome;
     if (!verdicts.length) outcome = "aucune commande envoyée à la maison";
-    else if (!refused) outcome = `${plural(ok, "commande")} vérifiée${ok > 1 ? "s" : ""} et exécutée${ok > 1 ? "s" : ""}`;
-    else outcome = `${plural(ok, "commande")} exécutée${ok > 1 ? "s" : ""}, ${plural(refused, "refusée")} par la vérification`;
+    else if (!confirm && !refused && !fail) outcome = `${plural(ok, "commande")} vérifiée${ok > 1 ? "s" : ""} et exécutée${ok > 1 ? "s" : ""}`;
+    else outcome = commandsLabel(verdicts).text;
     const understood = plan?.demande_comprise ? `A compris : ${plan.demande_comprise}` : "Demande traitée";
     box.replaceChildren(el("span", "", understood), el("b", "", ` → ${outcome}`));
   }

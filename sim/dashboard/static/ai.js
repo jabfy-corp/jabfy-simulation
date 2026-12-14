@@ -202,6 +202,7 @@ export class AIInspector {
       const label = commandsLabel(verdictsOf(own));
       turn.pillText.textContent = label.text;
       turn.pill.dataset.done = label.done ? "oui" : "non";
+      turn.pill.dataset.etat = label.state;
     }
     if (!final) {
       turn.summary.textContent = thought ? "Réflexion en cours…" : "L’agent réfléchit…";

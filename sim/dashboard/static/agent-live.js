@@ -1,14 +1,15 @@
 /** Data model of one agent run: follows POST /api/ai/prompt/stream and keeps every step with the state before and after it. No DOM here. */
 
-const RUN_FIELDS = ["nodes", "open", "lastByPath", "last", "final", "thought", "thoughtStart", "thoughtEnd", "streamEnded", "selected", "follow", "started"];
+const RUN_FIELDS = ["nodes", "open", "lastByPath", "last", "final", "thought", "thoughtStart", "thoughtEnd", "streamEnded", "selected", "follow", "started", "realBefore", "real"];
 
-const blankTurn = (n, ask) => ({ n, ask, nodes: [], open: {}, lastByPath: {}, last: null, final: null, thought: "", thoughtStart: null, thoughtEnd: null, streamEnded: false, selected: null, follow: true, started: null });
+const blankTurn = (n, ask) => ({ n, ask, nodes: [], open: {}, lastByPath: {}, last: null, final: null, thought: "", thoughtStart: null, thoughtEnd: null, streamEnded: false, selected: null, follow: true, started: null, realBefore: null, real: null });
 
 /** Every turn of the conversation is kept: `turns`. The fields below read the turn being shown (`shown`), `cur` is the one still receiving events. */
 export class AgentLive {
   constructor() {
     this.token = 0;
     this.listeners = [];
+    this.readDevices = () => null;
     this.view = "changes";
     this.newConversation();
     this.reset();
@@ -35,6 +36,7 @@ export class AgentLive {
   beginTurn(ask) {
     if (this.cur.ask === null) this.cur.ask = ask;
     else this.turns.push(blankTurn(this.turns.length + 1, ask));
+    this.cur.realBefore = this.readDevices();
     this.shown = this.turns.length - 1;
     this.token += 1;
     this.notify();
@@ -124,7 +126,10 @@ export class AgentLive {
       if (node) { node.t1 = event.t; node.error = event.erreur || null; }
     }
     if (event.kind === "pensee") { turn.thought += event.texte; const now = performance.now(); turn.thoughtStart ??= now; turn.thoughtEnd = now; }
-    if (event.kind === "fin") turn.final = event;
+    if (event.kind === "fin") {
+      turn.final = event;
+      setTimeout(() => { turn.real = this.readDevices(); this.notify(); }, 1200);
+    }
     this.notify();
   }
 }

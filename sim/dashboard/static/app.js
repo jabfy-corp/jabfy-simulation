@@ -133,7 +133,7 @@ function draftChanged(home, dirty) {
   userError = "";
   scene?.setHome(home);
   $("scene-empty").hidden = Boolean(home.rooms.length);
-  $("save-home").disabled = !dirty || saving;
+  setSaveDisabled(!dirty || saving);
   $("save-status").dataset.dirty = String(dirty);
   text($("save-status"), saving ? "Enregistrement et reconfiguration de la simulation…" : dirty ? "Modifications locales · Enregistrez pour les appliquer." : "Maison enregistrée · Les états évoluent en direct.");
   $("discard-changes").disabled = !dirty;
@@ -149,10 +149,12 @@ function draftChanged(home, dirty) {
   ai?.update();
 }
 
+function setSaveDisabled(value) { $("save-home").disabled = value; $("save-home-device").disabled = value; }
+
 async function saveHome() {
   if (!editor?.dirty || saving || !editor.validate()) return;
   saving = true; userError = "";
-  $("save-home").disabled = true;
+  setSaveDisabled(true);
   $("dock-gear").inert = true;
   text($("save-status"), "Enregistrement et reconfiguration de la simulation…");
   notice("La simulation se reconfigure pour prendre en compte la maison.");
@@ -172,11 +174,12 @@ async function saveHome() {
   } finally {
     saving = false;
     $("dock-gear").inert = false;
-    $("save-home").disabled = !editor.dirty;
+    setSaveDisabled(!editor.dirty);
     refreshSoon();
   }
 }
 $("save-home").addEventListener("click", saveHome);
+$("save-home-device").addEventListener("click", saveHome);
 
 function renderHealth() {
   const running = online && state?.status === "running";
@@ -238,6 +241,7 @@ async function start() {
       onError: (message) => { userError = message; notice(message, true); },
     });
     ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: (n) => { setDock("graph", true); ai?.focusTurn(n); } });
+    ai.live.readDevices = () => (state ? Object.fromEntries(state.devices.map((device) => [device.id, device.state || {}])) : null);
     graph = new GraphView(ai.live);
     new Observation(ai.live, "graph", { panel: "dock-graph", nameOf: (id) => state?.devices?.find((device) => device.id === id)?.name || id });
     ai.graph = graph;

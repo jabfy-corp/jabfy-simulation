@@ -48,6 +48,7 @@ export class DeviceControls {
     this.online = online;
     const live = state?.devices?.find((d) => d.id === this.device?.id && d.type === this.device?.type);
     text($("device-state"), this.device ? describeState(live) : "Aucun appareil sélectionné");
+    $("save-home-device").hidden = !(this.device && !live);
     text($("device-live-badge"), !live ? "Brouillon" : online ? "En direct" : "Dernier état");
     const connected = state?.status === "running" && state?.broker?.connected && (!state.pipeline || state.stats?.bus?.connected);
     const ready = online && connected && Boolean(live) && !this.busy;

@@ -1,29 +1,45 @@
 /** What the agent did over several turns, computed from the kept turns. No DOM here. */
 
-const REFUSED = /refus|reject|den|block|interdit/i;
 const verdictWord = (v) => String(v.verdict || v.status || v.decision || "");
 
-/** Commands the safety check let through and commands it refused, from a turn's verdicts. */
+/** The core's words: only « executee » counts as done. */
+const kindOf = (word) => {
+  if (word === "executee") return "ok";
+  if (word === "a_confirmer") return "confirm";
+  if (/^refus/i.test(word)) return "refused";
+  return "fail";
+};
+
+/** Commands by outcome, from a turn's verdicts. */
 export function commandCounts(verdicts) {
   const list = verdicts || [];
-  const refused = list.filter((v) => REFUSED.test(verdictWord(v))).length;
-  return { total: list.length, refused, ok: list.length - refused };
+  const n = (kind) => list.filter((v) => kindOf(verdictWord(v)) === kind).length;
+  return { total: list.length, ok: n("ok"), confirm: n("confirm"), refused: n("refused"), fail: n("fail") };
 }
 
 export const verdictsOf = (turn) => turn.final?.verdicts || turn.last?.verdicts || [];
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
-/** « aucune commande » or « N commande(s) exécutée(s) » for the pill under a reply. */
+const summary = (c) => {
+  const parts = [];
+  if (c.ok) parts.push(`${plural(c.ok, "commande")} exécutée${c.ok > 1 ? "s" : ""}`);
+  if (c.confirm) parts.push(`${c.confirm} à confirmer`);
+  if (c.refused) parts.push(plural(c.refused, "refusée"));
+  if (c.fail) parts.push(`${c.fail} en échec`);
+  return parts.join(", ");
+};
+
+/** Pill under a reply: text, `done` (everything executed) and `state` (none, ok, confirm, fail) for its colour. */
 export function commandsLabel(verdicts) {
-  const { ok, refused } = commandCounts(verdicts);
-  if (!ok && !refused) return { text: "aucune commande", done: false };
-  if (!refused) return { text: `${plural(ok, "commande")} exécutée${ok > 1 ? "s" : ""}`, done: true };
-  return { text: `${plural(ok, "commande")} exécutée${ok > 1 ? "s" : ""}, ${plural(refused, "refusée")}`, done: ok > 0 };
+  const c = commandCounts(verdicts);
+  if (!c.total) return { text: "aucune commande", done: false, state: "none" };
+  const state = c.fail || c.refused ? "fail" : c.confirm ? "confirm" : "ok";
+  return { text: summary(c), done: state === "ok", state };
 }
 
-const VERDICT_FR = { executee: "exécutée", refusee: "refusée", invalide: "invalide", echec: "échec" };
-const verdictFr = (word) => VERDICT_FR[word] || word;
+const VERDICT_FR = { executee: "exécutée", refusee: "refusée", invalide: "invalide", echec: "échec", a_confirmer: "à confirmer" };
+const verdictFr = (word) => VERDICT_FR[word] || word.replace(/_/g, " ");
 
 const stateParts = (key, value) => {
   if (key === "state") return value === "ON" ? "allumée" : value === "OFF" ? "éteinte" : String(value);
@@ -33,13 +49,10 @@ const stateParts = (key, value) => {
 
 export const stateText = (state) => Object.entries(state || {}).map(([k, v]) => stateParts(k, v)).join(" · ");
 
-const devicesOf = (state) => state?.maison?.devices || [];
-
-const endState = (turn) => turn.last ?? turn.nodes.at(-1)?.after ?? null;
-
 /**
  * One row per thing the agent follows: the devices it touched, the commands it sent, the safety verdicts.
- * `before` is the value before the first turn, `afters[i]` the value after turn i + 1.
+ * Device values are the real states read from the simulator: `turn.realBefore` before the turn,
+ * `turn.real` when its reply arrived (id -> state).
  */
 export function trackRows(turns, nameOf = (id) => id) {
   const used = turns.filter((t) => t.nodes.length || t.final);
@@ -48,19 +61,13 @@ export function trackRows(turns, nameOf = (id) => id) {
   const rows = [];
   const touched = new Set();
   for (const turn of used) for (const v of verdictsOf(turn)) if (v.device_id) touched.add(v.device_id);
-  const firstBefore = used[0].nodes[0]?.before;
   for (const id of touched) {
-    const find = (state) => devicesOf(state).find((d) => d.id === id);
-    const initial = find(firstBefore);
-    rows.push({
-      kind: "appareil", label: nameOf(id) || id,
-      before: initial ? stateText(initial.state) || "—" : "—",
-      afters: used.map((t) => { const device = find(endState(t)); return device ? stateText(device.state) || "—" : "—"; }),
-    });
+    const show = (map) => (map?.[id] ? stateText(map[id]) || "—" : "—");
+    rows.push({ kind: "appareil", label: nameOf(id) || id, before: show(used[0].realBefore), afters: used.map((t) => show(t.real)) });
   }
   rows.push({
     kind: "commandes", label: "Commandes envoyées", before: "—",
-    afters: used.map((t) => { const { ok, refused } = commandCounts(verdictsOf(t)); return !ok && !refused ? "aucune" : refused ? `${ok} exécutée(s), ${refused} refusée(s)` : `${ok} exécutée(s)`; }),
+    afters: used.map((t) => { const list = verdictsOf(t); return list.length ? commandsLabel(list).text : "aucune"; }),
   });
   rows.push({
     kind: "garde", label: "Verdicts du garde", before: "—",

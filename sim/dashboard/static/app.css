@@ -390,3 +390,7 @@ table.diff td.chg { background: #e0eed0; border-radius: 0; }
 
 .ai-thread > .msg { flex: none; }
 .ai-thread { padding-bottom: 12px; }
+.cmd-pill[data-etat="confirm"] { background: #fbe6cc; color: #8a4b08; }
+.cmd-pill[data-etat="confirm"] .cmd-dot { background: #e08a1e; }
+.cmd-pill[data-etat="fail"] { background: #f6d9d6; color: #8c2a20; }
+.cmd-pill[data-etat="fail"] .cmd-dot { background: #c9402f; }

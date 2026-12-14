@@ -13,6 +13,7 @@ byId["ai-thread"].append(byId["ai-empty"]);
 globalThis.document = { getElementById: (id) => (id === "ai-empty" && !byId[id].parent ? null : byId[id]), createElement: (tag) => new Node(tag) };
 globalThis.performance = { now: () => 0 };
 globalThis.window = globalThis;
+globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 globalThis.fetch = async () => { throw new Error("pas de réseau"); };
 
 const { AIInspector } = await import("../sim/dashboard/static/ai.js");
