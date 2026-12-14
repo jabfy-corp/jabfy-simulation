@@ -4,7 +4,7 @@ import { $, el, text, options } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const NW = 176, NH = 64, ROW = 20, PADX = 12, SIDE = 24, TITLE = 34, COLGAP = 20, MARGIN = 12;
+const NW = 160, NH = 64, ROW = 20, PADX = 12, SIDE = 76, TITLE = 34, COLGAP = 28, MARGIN = 14, TOPLANE = 30, BOTLANE = 70, SAT = 40;
 const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 const svg = (tag, attrs = {}, content) => {
   const node = document.createElementNS(NS, tag);
@@ -54,6 +54,7 @@ export function computeLayout(structure) {
     if (source && target) edges.push({ source, target, conditional: e.conditional });
   }
   const outerOf = (id) => group.get(id) || id;
+  const innerOnly = (id) => names.includes(id);
   const outerIds = [...new Set(nodes.map((n) => outerOf(n.id)))];
   const outerEdges = [];
   for (const e of edges) {
@@ -61,6 +62,13 @@ export function computeLayout(structure) {
     if (a !== b) outerEdges.push([a, b]);
   }
   const outerLevel = layers(outerIds, outerEdges);
+  const satellite = new Map();
+  for (const [a, b] of outerEdges) {
+    if (!innerOnly(a) && !innerOnly(b) && outerEdges.some(([x, y]) => x === b && y === a) && outerLevel.get(b) > outerLevel.get(a)) {
+      outerLevel.set(b, outerLevel.get(a));
+      satellite.set(b, a);
+    }
+  }
   const boxes = new Map(), frames = new Map();
   const innerLayout = {};
   for (const name of names) {
@@ -70,6 +78,7 @@ export function computeLayout(structure) {
   }
   const columns = new Map();
   for (const id of outerIds) {
+    if (satellite.has(id)) continue;
     const col = outerLevel.get(id);
     if (!columns.has(col)) columns.set(col, []);
     columns.get(col).push(id);
@@ -86,7 +95,7 @@ export function computeLayout(structure) {
   const colX = []; let cursor = MARGIN;
   for (let col = 0; col < maxCols; col += 1) { colX[col] = cursor; cursor += colWidth(col) + COLGAP; }
   for (const [col, ids] of columns) {
-    let y = MARGIN + (total - colHeight(ids)) / 2;
+    let y = MARGIN + TOPLANE + (total - colHeight(ids)) / 2;
     for (const id of ids.sort((a, b) => Number(Boolean(innerLayout[a])) - Number(Boolean(innerLayout[b])))) {
       if (innerLayout[id]) {
         const frame = { id, x: colX[col], y, w: colWidth(col), h: heightOf(id), col };
@@ -99,33 +108,59 @@ export function computeLayout(structure) {
       y += heightOf(id) + 30;
     }
   }
-  return { boxes, frames, edges, width: cursor - COLGAP + MARGIN, height: total + MARGIN * 2, group };
+  for (const [id, host] of satellite) {
+    const h = boxes.get(host);
+    boxes.set(id, { id, x: h.x, y: h.y - NH - SAT, w: NW, h: NH, col: h.col, row: -1, satellite: host });
+    h.hasSatellite = true;
+  }
+  return { boxes, frames, edges, width: cursor - COLGAP + MARGIN, height: total + MARGIN * 2 + TOPLANE + BOTLANE, group };
 }
 
-function route(a, b) {
-  const mid = (box) => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
-  if (b.col > a.col) {
-    const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
-    if (b.col - a.col > 1) {
-      const lift = Math.min(a.y, b.y) - 26;
-      return `M${x1} ${y1} C${x1 + 40} ${lift}, ${x2 - 40} ${lift}, ${x2} ${y2}`;
+/** Orthogonal path with rounded corners through the given points. */
+function rounded(points, radius = 14) {
+  let d = `M${points[0][0]} ${points[0][1]}`;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const [px, py] = points[i - 1], [x, y] = points[i], [nx, ny] = points[i + 1];
+    const r = Math.min(radius, Math.hypot(x - px, y - py) / 2, Math.hypot(nx - x, ny - y) / 2);
+    const ux = Math.sign(x - px), uy = Math.sign(y - py), vx = Math.sign(nx - x), vy = Math.sign(ny - y);
+    d += ` L${x - ux * r} ${y - uy * r} Q${x} ${y} ${x + vx * r} ${y + vy * r}`;
+  }
+  const [lx, ly] = points[points.length - 1];
+  return `${d} L${lx} ${ly}`;
+}
+
+/** Returns { d, loop? } for an edge, or null when it is a shortcut left undrawn (keeps the picture readable). */
+function route(a, b, layout) {
+  const cx = (box) => box.x + box.w / 2;
+  const frameA = layout.frames.get(layout.group.get(a.id)), frameB = layout.frames.get(layout.group.get(b.id));
+  if (frameA && frameA === frameB) {
+    if (b.row === a.row + 1) return { d: `M${cx(a)} ${a.y + a.h} L${cx(b)} ${b.y}` };
+    if (b.row < a.row) {
+      const x1 = a.x + a.w, bulge = x1 + 30;
+      return { d: `M${x1} ${a.y + a.h / 2} C${bulge} ${a.y + a.h / 2}, ${bulge} ${b.y + b.h / 2}, ${x1} ${b.y + b.h / 2}`, loop: { x: x1 + 23, y: (a.y + b.y + a.h) / 2 } };
     }
-    const k = (x2 - x1) / 2;
-    return `M${x1} ${y1} C${x1 + k} ${y1}, ${x2 - k} ${y2}, ${x2} ${y2}`;
+    return null;
+  }
+  if (a.col === b.col) {
+    const up = b.y < a.y, dx = up ? -20 : 20;
+    const from = up ? a.y : a.y + a.h, to = up ? b.y + b.h : b.y;
+    return { d: `M${cx(a) + dx} ${from} L${cx(b) + dx} ${to}` };
   }
   if (b.col < a.col) {
-    const x1 = mid(a).x, y1 = a.y + a.h, x2 = mid(b).x, y2 = b.y + b.h;
-    const drop = Math.max(y1, y2) + 28;
-    return `M${x1} ${y1} C${x1} ${drop}, ${x2} ${drop}, ${x2} ${y2}`;
+    const lane = (frameA ? frameA.y + frameA.h : a.y + a.h) + 24;
+    const x1 = frameA ? frameA.x + frameA.w / 2 : cx(a);
+    return { d: rounded([[x1, a.y + a.h], [x1, lane], [cx(b) + 20, lane], [cx(b) + 20, b.y + b.h]]) };
   }
-  if (b.row === a.row + 1 && b.y > a.y) {
-    const x = mid(a).x;
-    return `M${x} ${a.y + a.h} L${x} ${b.y}`;
+  if (b.col - a.col > 1) {
+    if (a.hasSatellite) {
+      const lane = layout.height - 16;
+      return { d: rounded([[cx(a) - 20, a.y + a.h], [cx(a) - 20, lane], [cx(b), lane], [cx(b), b.y + b.h]]) };
+    }
+    return { d: rounded([[cx(a), a.y], [cx(a), 14], [cx(b), 14], [cx(b), b.y]]) };
   }
-  const down = b.y > a.y;
-  const x1 = a.x + a.w, y1 = a.y + a.h / 2, y2 = b.y + b.h / 2;
-  const bulge = x1 + (down ? 12 : 20);
-  return `M${x1} ${y1} C${bulge} ${y1}, ${bulge} ${y2}, ${x1} ${y2}`;
+  const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
+  const k = (x2 - x1) / 2;
+  return { d: `M${x1} ${y1} C${x1 + k} ${y1}, ${x2 - k} ${y2}, ${x2} ${y2}` };
 }
 
 export class GraphView {
@@ -163,7 +198,7 @@ export class GraphView {
     root.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
     const defs = svg("defs");
     for (const [name, color] of [["flèche", "#9aa88f"], ["flèche-prise", "#2a6546"]]) {
-      const marker = svg("marker", { id: name, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+      const marker = svg("marker", { id: name, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse" });
       marker.append(svg("path", { d: "M0 1 L9 5 L0 9 z", fill: color }));
       defs.append(marker);
     }
@@ -174,7 +209,8 @@ export class GraphView {
       const g = svg("g", { class: "g-frame", tabindex: 0, role: "button", "aria-label": `${frenchName(frame.id)} : voir les détails` });
       g.append(svg("rect", { x: frame.x, y: frame.y, width: frame.w, height: frame.h, rx: 16 }),
         svg("text", { x: frame.x + PADX, y: frame.y + 22, class: "g-frame-title" }, frenchName(frame.id)),
-        svg("text", { x: frame.x + frame.w / 2, y: frame.y + frame.h - 5, class: "g-badge", "text-anchor": "middle" }, ""));
+        svg("g", { class: "g-pill g-badge", transform: `translate(${frame.x + frame.w - PADX} ${frame.y + 13})` }, undefined));
+      g.lastChild.append(svg("rect", { height: 18, rx: 9, y: 0 }), svg("text", { "text-anchor": "middle", y: 13 }, ""));
       g.addEventListener("click", () => this.pick(frame.id));
       g.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); this.pick(frame.id); } });
       frameLayer.append(g);
@@ -183,9 +219,17 @@ export class GraphView {
     for (const edge of layout.edges) {
       const a = layout.boxes.get(edge.source), b = layout.boxes.get(edge.target);
       if (!a || !b) continue;
-      const path = svg("path", { d: route(a, b), class: `g-edge${edge.conditional ? " cond" : ""}`, "marker-end": "url(#flèche)" });
+      const shape = route(a, b, layout);
+      if (!shape) continue;
+      const path = svg("path", { d: shape.d, class: `g-edge${edge.conditional ? " cond" : ""}`, "marker-end": "url(#flèche)" });
       edgeLayer.append(path);
-      this.edgeEls.push({ edge, path });
+      let label = null;
+      if (shape.loop) {
+        label = svg("g", { class: "g-pill g-loop", transform: `translate(${shape.loop.x} ${shape.loop.y})` });
+        label.append(svg("rect", { x: -17, y: -9, width: 34, height: 18, rx: 9 }), svg("text", { "text-anchor": "middle", y: 4 }, "↻"));
+        edgeLayer.append(label);
+      }
+      this.edgeEls.push({ edge, path, label });
     }
     for (const box of layout.boxes.values()) {
       const g = svg("g", { class: "g-node", tabindex: 0, role: "button", transform: `translate(${box.x} ${box.y})`, "aria-label": `${frenchName(box.id)} : voir l’état de l’agent` });
@@ -241,7 +285,7 @@ export class GraphView {
       const total = visits.reduce((sum, n) => sum + ((n.t1 ?? now) - n.t0) * 1000, 0);
       text(refs.time, visits.length ? seconds(total) : "");
       text(refs.countText, `×${visits.length}`);
-      refs.count.style.display = visits.length > 1 ? "" : "none";
+      refs.count.style.display = visits.length > 1 && !this.layout.group.get(id) ? "" : "none";
     }
     for (const [id, g] of this.frameEls) {
       const parent = nodes.filter((n) => !n.path.length && n.name === id);
@@ -249,13 +293,26 @@ export class GraphView {
       const running = parent.some((n) => n.t1 == null);
       const passes = inner.filter((n) => n.name === "prendre_commande_suivante").length;
       g.setAttribute("class", `g-frame ${running ? "actif" : inner.length ? "fait" : ""}${this.selectedId() === id ? " choisi" : ""}`);
-      text(g.querySelector(".g-badge"), passes ? `${passes} passage${passes > 1 ? "s" : ""}` : "");
+      const badge = g.querySelector(".g-badge");
+      const words = passes ? `${passes} passage${passes > 1 ? "s" : ""}` : "";
+      badge.style.display = words ? "" : "none";
+      if (words) {
+        const width = words.length * 6.4 + 16;
+        badge.firstChild.setAttribute("width", width); badge.firstChild.setAttribute("x", -width);
+        badge.lastChild.setAttribute("x", -width / 2);
+        text(badge.lastChild, words);
+      }
     }
     const order = nodes.filter((n) => !(n.path.length === 0 && this.layout.frames.has(n.name))).map((n) => this.idOf(n));
     const taken = new Set();
     for (let i = 1; i < order.length; i += 1) taken.add(`${order[i - 1]}|${order[i]}`);
-    for (const { edge, path } of this.edgeEls) {
+    for (const { edge, path, label } of this.edgeEls) {
       const used = taken.has(`${edge.source}|${edge.target}`);
+      if (label) {
+        const passes = nodes.filter((n) => n.path.length && `${n.path.join(":")}:${n.name}` === edge.target).length;
+        label.setAttribute("class", `g-pill g-loop${used ? " pris" : ""}`);
+        text(label.lastChild, used ? `×${passes}` : "↻");
+      }
       path.setAttribute("class", `g-edge${edge.conditional ? " cond" : ""}${used ? " pris" : ""}`);
       path.setAttribute("marker-end", used ? "url(#flèche-prise)" : "url(#flèche)");
     }
@@ -283,6 +340,28 @@ export class GraphView {
     else if (live.started) { message = "En file d’attente chez AgentOS…"; mode = "travail"; }
     $("graph-status").dataset.mode = mode;
     text($("graph-status"), message);
+    this.renderSummary();
+  }
+
+  /** One plain sentence: what the agent understood and what happened to the commands. */
+  renderSummary() {
+    const box = $("graph-summary"), live = this.live;
+    const final = live.final;
+    box.hidden = !final;
+    if (!final) return;
+    if (final.statut === "failed") { text(box, `Rien n’a été fait : ${final.erreur || final.message_final || "la demande a échoué"}.`); return; }
+    const state = live.last || {};
+    const plan = final.plan ?? state.plan;
+    const verdicts = final.verdicts || state.verdicts || [];
+    const refused = verdicts.filter((v) => /refus|reject|den|block|interdit/i.test(String(v.verdict || v.status || v.decision || ""))).length;
+    const ok = verdicts.length - refused;
+    const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+    let outcome;
+    if (!verdicts.length) outcome = "aucune commande envoyée à la maison";
+    else if (!refused) outcome = `${plural(ok, "commande")} vérifiée${ok > 1 ? "s" : ""} et exécutée${ok > 1 ? "s" : ""}`;
+    else outcome = `${plural(ok, "commande")} exécutée${ok > 1 ? "s" : ""}, ${plural(refused, "refusée")} par la vérification`;
+    const understood = plan?.demande_comprise ? `A compris : ${plan.demande_comprise}` : "Demande traitée";
+    box.replaceChildren(el("span", "", understood), el("b", "", ` → ${outcome}`));
   }
 
   renderEvents() {
