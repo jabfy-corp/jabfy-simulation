@@ -1,6 +1,7 @@
 /** Observation of one agent run: status, one-sentence summary, timeline and chosen-step detail. Same code for the « Maison » panel and the « Graphe » tab: only the DOM id prefix differs. */
 import { $, el, text } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
+import { commandCounts } from "./tracking.js";
 import { kindOf, KINDS, VIEWS, headline, renderStep, seconds as secs } from "./state-view.js";
 
 export const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -48,8 +49,7 @@ export class Observation {
     const state = live.last || {};
     const plan = final.plan ?? state.plan;
     const verdicts = final.verdicts || state.verdicts || [];
-    const refused = verdicts.filter((v) => /refus|reject|den|block|interdit/i.test(String(v.verdict || v.status || v.decision || ""))).length;
-    const ok = verdicts.length - refused;
+    const { ok, refused } = commandCounts(verdicts);
     const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
     let outcome;
     if (!verdicts.length) outcome = "aucune commande envoyée à la maison";

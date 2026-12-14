@@ -1,5 +1,10 @@
 /** Data model of one agent run: follows POST /api/ai/prompt/stream and keeps every step with the state before and after it. No DOM here. */
 
+const RUN_FIELDS = ["nodes", "open", "lastByPath", "last", "final", "thought", "thoughtStart", "thoughtEnd", "streamEnded", "selected", "follow", "started"];
+
+const blankTurn = (n, ask) => ({ n, ask, nodes: [], open: {}, lastByPath: {}, last: null, final: null, thought: "", thoughtStart: null, thoughtEnd: null, streamEnded: false, selected: null, follow: true, started: null });
+
+/** Every turn of the conversation is kept: `turns`. The fields below read the turn being shown (`shown`), `cur` is the one still receiving events. */
 export class AgentLive {
   constructor() {
     this.token = 0;
@@ -9,14 +14,35 @@ export class AgentLive {
     this.reset();
   }
 
+  get cur() { return this.turns[this.turns.length - 1]; }
+
+  get shownTurn() { return this.turns[this.shown]; }
+
   /** Every request until the next call shares this id, so Core answers a follow-up (« oui ») in context. */
   newConversation() {
     this.conversation = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
   }
 
+  /** Forgets every turn. */
   reset() {
-    this.nodes = []; this.open = {}; this.lastByPath = {}; this.last = null; this.final = null;
-    this.thought = ""; this.thoughtStart = null; this.thoughtEnd = null; this.streamEnded = false; this.selected = null; this.follow = true; this.started = null; this.token += 1;
+    this.turns = [blankTurn(1, null)];
+    this.shown = 0;
+    this.token += 1;
+    this.notify();
+  }
+
+  /** Starts a new turn after the previous ones, which stay readable. */
+  beginTurn(ask) {
+    if (this.cur.ask === null) this.cur.ask = ask;
+    else this.turns.push(blankTurn(this.turns.length + 1, ask));
+    this.shown = this.turns.length - 1;
+    this.token += 1;
+    this.notify();
+  }
+
+  showTurn(index) {
+    if (index < 0 || index >= this.turns.length) return;
+    this.shown = index;
     this.notify();
   }
 
@@ -40,8 +66,9 @@ export class AgentLive {
   goto(edge) { if (this.nodes.length) this.select(edge === "start" ? 0 : this.nodes.length - 1); }
 
   async start(model, prompt, reflexion) {
-    this.reset();
+    this.beginTurn(prompt);
     const token = this.token;
+    const turn = this.cur;
     const response = await fetch("/api/ai/prompt/stream", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, prompt, conversation_id: this.conversation, ...(reflexion ? { reflexion } : {}) }),
     });
@@ -68,36 +95,43 @@ export class AgentLive {
           if (!data) continue;
           const event = JSON.parse(data);
           if (event.kind === "accepte") resolveAccepted({ prompt_id: event.prompt_id });
-          else if (token === this.token) this.apply(event);
+          else if (token === this.token) this.apply(event, turn);
         }
       }
     };
-    pump().then(() => { rejectAccepted(new Error("Le flux s’est fermé avant l’acceptation de la demande.")); if (token === this.token) { this.streamEnded = true; this.notify(); } }, rejectAccepted);
+    pump().then(() => { rejectAccepted(new Error("Le flux s’est fermé avant l’acceptation de la demande.")); if (token === this.token) { turn.streamEnded = true; this.notify(); } }, rejectAccepted);
     return accepted;
   }
 
-  apply(event) {
+  apply(event, turn = this.cur) {
     const path = event.chemin || [];
     const key = path.join();
-    if (event.kind === "en_file") this.started = event.t;
-    if (event.kind === "debut") { this.last = event.etat; this.lastByPath[""] = event.etat; this.started ??= event.t; }
+    if (event.kind === "en_file") turn.started = event.t;
+    if (event.kind === "debut") { turn.last = event.etat; turn.lastByPath[""] = event.etat; turn.started ??= event.t; }
     if (event.kind === "tache_debut") {
-      const node = { id: event.tache, name: event.noeud, path, t0: event.t, t1: null, error: null, fields: [], before: this.lastByPath[key] ?? this.last, after: null, update: null };
-      this.nodes.push(node); this.open[event.tache] = node;
-      if (this.follow) this.selected = this.nodes.length - 1;
+      const node = { id: event.tache, name: event.noeud, path, t0: event.t, t1: null, error: null, fields: [], before: turn.lastByPath[key] ?? turn.last, after: null, update: null };
+      turn.nodes.push(node); turn.open[event.tache] = node;
+      if (turn.follow) turn.selected = turn.nodes.length - 1;
     }
     if (event.kind === "maj") {
-      const node = [...this.nodes].reverse().find((n) => n.name === event.noeud && n.after == null && n.path.join() === key);
+      const node = [...turn.nodes].reverse().find((n) => n.name === event.noeud && n.after == null && n.path.join() === key);
       if (node) { node.update = event.maj; node.fields = event.champs || []; node.after = event.etat; }
-      this.lastByPath[key] = event.etat;
-      if (!path.length) this.last = event.etat;
+      turn.lastByPath[key] = event.etat;
+      if (!path.length) turn.last = event.etat;
     }
     if (event.kind === "tache_fin") {
-      const node = this.open[event.tache];
+      const node = turn.open[event.tache];
       if (node) { node.t1 = event.t; node.error = event.erreur || null; }
     }
-    if (event.kind === "pensee") { this.thought += event.texte; const now = performance.now(); this.thoughtStart ??= now; this.thoughtEnd = now; }
-    if (event.kind === "fin") this.final = event;
+    if (event.kind === "pensee") { turn.thought += event.texte; const now = performance.now(); turn.thoughtStart ??= now; turn.thoughtEnd = now; }
+    if (event.kind === "fin") turn.final = event;
     this.notify();
   }
+}
+
+for (const field of RUN_FIELDS) {
+  Object.defineProperty(AgentLive.prototype, field, {
+    get() { return this.shownTurn[field]; },
+    set(value) { this.shownTurn[field] = value; },
+  });
 }

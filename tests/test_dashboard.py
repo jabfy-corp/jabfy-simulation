@@ -335,6 +335,20 @@ def test_observation_logic_in_node():
     assert done.returncode == 0, done.stderr
 
 
+def test_tracking_logic_in_node():
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if node is None:
+        import pytest
+        pytest.skip("node absent")
+    script = Path(__file__).parent / "tracking.test.mjs"
+    done = subprocess.run([node, str(script)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
 def test_home_panel_has_the_observation_ids_and_obs_module_is_served():
     from sim.dashboard.app import STATIC
 
