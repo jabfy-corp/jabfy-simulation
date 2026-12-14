@@ -174,7 +174,7 @@ def cmd_ui(args: argparse.Namespace) -> int:
     print(f"\nJabfy · Simulation → http://{args.host}:{args.port}\n", flush=True)
     uvicorn.run(
         create_app(runner, home=home, store=store, runner_factory=SimRunner, core_url=args.core_url),
-        host=args.host, port=args.port, log_level="warning",
+        host=args.host, port=args.port, log_level="warning", proxy_headers=True, forwarded_allow_ips="*",
     )
     return 0
 
