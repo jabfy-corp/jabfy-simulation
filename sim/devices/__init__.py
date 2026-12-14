@@ -4,6 +4,7 @@ from .base import CommandResult, Device
 from .climate import TemperatureSensor, Thermostat
 from .entertainment import SmartTV
 from .lighting import DimmerLight, OnOffLight, RGBBulb
+from .power import SmartPlug
 from .security import AlarmSiren, DoorLock, MotionSensor, SmokeSensor
 
 DEVICE_TYPES: dict[str, type[Device]] = {
@@ -17,6 +18,7 @@ DEVICE_TYPES: dict[str, type[Device]] = {
     "temperature_sensor": TemperatureSensor,
     "thermostat": Thermostat,
     "smart_tv": SmartTV,
+    "smart_plug": SmartPlug,
 }
 
 __all__ = [
@@ -32,5 +34,6 @@ __all__ = [
     "TemperatureSensor",
     "Thermostat",
     "SmartTV",
+    "SmartPlug",
     "DEVICE_TYPES",
 ]

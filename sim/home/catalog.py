@@ -57,6 +57,7 @@ _TYPES = {
     "alarm_siren": ("Sirène", "alarm", ("arm", "disarm"), ()),
     "temperature_sensor": ("Capteur de température", "sensor", (), ()),
     "thermostat": ("Thermostat", "climate", ("set_temperature",), ()),
+    "smart_plug": ("Prise connectée", "switch", _POWER, ()),
     "smart_tv": ("Télévision", "switch", ("turn_on", "turn_off"), ()),
 }
 
