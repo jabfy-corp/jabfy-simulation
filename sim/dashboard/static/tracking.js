@@ -44,7 +44,7 @@ const verdictFr = (word) => VERDICT_FR[word] || word.replace(/_/g, " ");
 
 const stateParts = (key, value) => {
   if (key === "state") return value === "ON" ? "allumée" : value === "OFF" ? "éteinte" : String(value);
-  if (key === "brightness") return `luminosité ${value} %`;
+  if (key === "brightness") return `luminosité ${Math.round(value / 254 * 100)} %`;
   return `${key} ${typeof value === "object" ? JSON.stringify(value) : value}`;
 };
 
