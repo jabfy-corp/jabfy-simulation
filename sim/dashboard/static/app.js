@@ -17,7 +17,6 @@ let state;
 let online = false;
 let saving = false;
 let userError = "";
-let activeTab = "home";
 let lastReceived;
 let revision;
 let timer;
@@ -29,6 +28,21 @@ function notice(message, error = false) {
   text($("notice"), message);
 }
 
+const docks = { ai: "dock-ai", graph: "dock-graph", gear: "dock-gear" };
+let activeTab = "home";
+
+function setDock(name, open) {
+  $(docks[name]).hidden = !open;
+  $("toggle-" + name).setAttribute("aria-pressed", String(open));
+  const stage = $("main");
+  if (name === "graph") stage.dataset.graph = open ? "open" : "closed";
+  if (name === "ai") stage.dataset.ai = open ? "open" : "closed";
+  if (open && name === "ai") ai?.open();
+  if (open && name === "graph") { ai?.open(); graph?.open(); }
+}
+
+function toggleDock(name) { setDock(name, $(docks[name]).hidden); }
+
 function showTab(name, focus = false) {
   activeTab = name;
   for (const tab of document.querySelectorAll("[data-tab]")) {
@@ -38,23 +52,39 @@ function showTab(name, focus = false) {
     $("panel-" + tab.dataset.tab).hidden = !selected;
     if (selected && focus) tab.focus();
   }
-  document.body.dataset.mode = name === "graph" ? "graph" : "";
-  if (name === "ai") ai?.open();
-  if (name === "graph") { ai?.open(); graph?.open(); }
+  setDock("gear", true);
 }
 
-for (const tab of document.querySelectorAll("[data-tab]")) {
-  tab.addEventListener("click", () => showTab(tab.dataset.tab));
-  tab.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const tabs = ["home", "device", "ai", "graph"];
-    let index = tabs.indexOf(activeTab);
-    if (event.key === "Home") index = 0;
-    else if (event.key === "End") index = tabs.length - 1;
-    else index = (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    showTab(tabs[index], true);
-  });
+function showGraphTab(name, focus = false) {
+  for (const tab of document.querySelectorAll("[data-gtab]")) {
+    const selected = tab.dataset.gtab === name;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $("gpanel-" + tab.dataset.gtab).hidden = !selected;
+    if (selected && focus) tab.focus();
+  }
+}
+
+for (const name of Object.keys(docks)) $("toggle-" + name).addEventListener("click", () => toggleDock(name));
+for (const button of document.querySelectorAll("[data-close]")) {
+  button.addEventListener("click", () => { setDock(button.dataset.close, false); $("toggle-" + button.dataset.close).focus(); });
+}
+for (const tab of document.querySelectorAll("[data-gtab]")) tab.addEventListener("click", () => showGraphTab(tab.dataset.gtab));
+for (const group of [["data-tab", "dataset.tab", ["home", "device"], showTab], ["data-gtab", "dataset.gtab", ["steps", "track"], showGraphTab]]) {
+  const [attr, , order, show] = group;
+  for (const tab of document.querySelectorAll(`[${attr}]`)) {
+    if (attr === "data-tab") tab.addEventListener("click", () => showTab(tab.dataset.tab));
+    tab.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const current = attr === "data-tab" ? tab.dataset.tab : tab.dataset.gtab;
+      let index = order.indexOf(current);
+      if (event.key === "Home") index = 0;
+      else if (event.key === "End") index = order.length - 1;
+      else index = (index + (event.key === "ArrowRight" ? 1 : -1) + order.length) % order.length;
+      show(order[index], true);
+    });
+  }
 }
 
 function setMode(mode) {
@@ -75,7 +105,7 @@ try {
   });
   $("scene-loading").hidden = true;
 } catch (error) {
-  text($("scene-loading"), "La vue 3D nécessite WebGL. L’éditeur et les commandes restent disponibles dans le panneau à droite.");
+  text($("scene-loading"), "La vue 3D nécessite WebGL. L’éditeur et les commandes restent disponibles dans l’engrenage.");
   console.error("Impossible d’initialiser la vue 3D", error);
 }
 
@@ -122,7 +152,7 @@ async function saveHome() {
   if (!editor?.dirty || saving || !editor.validate()) return;
   saving = true; userError = "";
   $("save-home").disabled = true;
-  document.querySelector(".inspector").inert = true;
+  $("dock-gear").inert = true;
   text($("save-status"), "Enregistrement et reconfiguration de la simulation…");
   notice("La simulation se reconfigure pour prendre en compte la maison.");
   try {
@@ -133,14 +163,14 @@ async function saveHome() {
     ai.loaded = false;
     notice("");
     text($("save-status"), "Maison enregistrée. La simulation reprend avec cette configuration.");
-    if (activeTab === "ai") ai.refresh();
+    if (!$("dock-ai").hidden) ai.refresh();
   } catch (error) {
     userError = `Enregistrement non confirmé : ${error.message}`;
     notice(userError, true);
     text($("save-status"), "Modifications conservées dans l’éditeur.");
   } finally {
     saving = false;
-    document.querySelector(".inspector").inert = false;
+    $("dock-gear").inert = false;
     $("save-home").disabled = !editor.dirty;
     refreshSoon();
   }
@@ -154,7 +184,7 @@ function renderHealth() {
   $("connection").dataset.status = connected ? "running" : "error";
   document.body.dataset.offline = String(!online);
   text($("scene-status"), lastReceived ? `${online ? "Actualisé" : "Derniers états"} à ${clock.format(lastReceived)}` : "En attente");
-  text($("simulation-summary"), state ? `${state.devices.length} appareils · ${state.ticks} ticks · ${state.stats?.bus?.executed ?? 0} actions exécutées` : "Connexion au simulateur…");
+  text($("simulation-summary"), state ? `${state.devices.length} appareils` : "");
   if (saving) return;
   const message = !online ? "Le simulateur ne répond plus. Les derniers états restent affichés. Reconnexion automatique…"
     : userError || state.error || (state.status === "error" ? "La simulation est en erreur." : state.status === "stopped" ? "La simulation est arrêtée." : !state.broker?.connected ? "Connexion MQTT en attente. Les commandes seront disponibles dès la connexion rétablie." : "");
@@ -207,14 +237,12 @@ async function start() {
       onChange: draftChanged, onSelect: selectDevice,
       onError: (message) => { userError = message; notice(message, true); },
     });
-    ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: () => showTab("graph") });
+    ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: () => setDock("graph", true) });
     graph = new GraphView(ai.live, { getDevices: () => state?.devices, onSend: (model, prompt) => ai.send(model, prompt) });
-    new Observation(ai.live, "home");
-    new Observation(ai.live, "graph", { panel: "panel-graph" });
+    new Observation(ai.live, "graph", { panel: "dock-graph", nameOf: (id) => state?.devices?.find((device) => device.id === id)?.name || id });
     ai.graph = graph;
     editor.load(home);
-    if (activeTab === "ai" || activeTab === "graph") ai.open();
-    if (activeTab === "graph") graph.open();
+    setDock("ai", !$("dock-ai").hidden);
     void poll();
   } catch (error) {
     notice(`Chargement impossible : ${error.message} Nouvelle tentative automatique…`, true);

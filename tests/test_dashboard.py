@@ -353,8 +353,7 @@ def test_home_panel_has_the_observation_ids_and_obs_module_is_served():
     from sim.dashboard.app import STATIC
 
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    for ident in ("home-status", "home-summary", "home-events", "home-total", "home-detail",
-                  "graph-status", "graph-summary", "graph-events", "graph-total", "graph-detail"):
+    for ident in ("graph-status", "graph-summary", "graph-events", "graph-total", "graph-detail", "graph-turns", "graph-track"):
         assert f'id="{ident}"' in html, ident
     assert (STATIC / "obs.js").is_file()
     assert "observation" in html

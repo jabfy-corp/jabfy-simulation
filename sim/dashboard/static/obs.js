@@ -1,7 +1,7 @@
-/** Observation of one agent run: status, one-sentence summary, timeline and chosen-step detail. Same code for the « Maison » panel and the « Graphe » tab: only the DOM id prefix differs. */
+/** Observation of one agent run: status, one-sentence summary, timeline and chosen-step detail. */
 import { $, el, text } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
-import { commandCounts } from "./tracking.js";
+import { commandCounts, trackRows } from "./tracking.js";
 import { kindOf, KINDS, VIEWS, headline, renderStep, seconds as secs } from "./state-view.js";
 
 export const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -9,8 +9,9 @@ export const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 10
 export const nodeId = (node) => (node.path.length ? `${node.path.join(":")}:${node.name}` : node.name);
 
 export class Observation {
-  constructor(live, prefix, { panel = null } = {}) {
+  constructor(live, prefix, { panel = null, nameOf } = {}) {
     this.live = live;
+    this.nameOf = nameOf;
     this.p = prefix;
     this.panel = panel;
     live.listeners.push(() => this.render());
@@ -21,7 +22,48 @@ export class Observation {
 
   idOf(node) { return nodeId(node); }
 
-  render() { this.renderStatus(); this.renderTimeline(); this.renderDetail(); }
+  render() { this.renderTurns(); this.renderStatus(); this.renderTimeline(); this.renderDetail(); this.renderTrack(); }
+
+  /** One button per kept turn: the graph and the steps below show the chosen one. */
+  renderTurns() {
+    const bar = document.getElementById(`${this.p}-turns`);
+    if (!bar) return;
+    const live = this.live;
+    bar.hidden = live.turns.length < 2;
+    bar.replaceChildren(el("span", "turns-label", "Tour"), ...live.turns.map((turn, index) => {
+      const button = el("button", live.shown === index ? "active" : "", String(turn.n));
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(live.shown === index));
+      button.title = turn.ask ? `Tour ${turn.n} : ${turn.ask}` : `Tour ${turn.n}`;
+      button.addEventListener("click", () => live.showTurn(index));
+      return button;
+    }));
+  }
+
+  /** What the agent follows, element by element: its value before the first turn and after each turn. */
+  renderTrack() {
+    const box = document.getElementById(`${this.p}-track`);
+    if (!box) return;
+    const live = this.live;
+    const { columns, rows } = trackRows(live.turns, this.nameOf);
+    box.replaceChildren();
+    if (!rows.length) { box.append(el("p", "empty", "Envoyez une demande à l’agent : ce qu’il suit apparaîtra ici, tour après tour.")); return; }
+    const table = el("table", "diff track");
+    const head = el("tr");
+    for (const name of ["Ce que l’agent suit", "Avant", ...columns.map((n) => `Après tour ${n}`)]) head.append(el("th", "", name));
+    const thead = el("thead");
+    thead.append(head);
+    const body = el("tbody");
+    for (const row of rows) {
+      const tr = el("tr", `k-${row.kind}`);
+      const label = el("th", "", row.label);
+      label.scope = "row";
+      tr.append(label, el("td", "", row.before), ...row.afters.map((value) => el("td", "", value)));
+      body.append(tr);
+    }
+    table.append(thead, body);
+    box.append(table);
+  }
 
   renderStatus() {
     const live = this.live, nodes = live.nodes;

@@ -171,6 +171,7 @@ function renderChanges(box, node) {
   const before = node.before || {}, after = node.after || {};
   const keys = changedKeys(node).filter((k) => !same(before[k], after[k]));
   if (!keys.length) { box.append(el("p", "empty", "Cette étape n’a rien changé à l’état de l’agent : elle n’a fait que passer.")); return; }
+  const rows = [];
   for (const key of keys) {
     const a = after[key], b = before[key];
     const section = el("section", "field-block changed");
@@ -189,21 +190,34 @@ function renderChanges(box, node) {
     } else if (Array.isArray(a) && Array.isArray(b) && a.length > b.length && same(a.slice(0, b.length), b)) {
       section.append(renderValue(a.slice(b.length)));
       section.append(el("p", "foot", `${a.length - b.length} ajouté${a.length - b.length > 1 ? "s" : ""} à la liste (${a.length} au total)`));
-    } else if (!isObject(a) && !Array.isArray(a)) {
-      const swap = el("div", "swap");
-      swap.append(scalar(b, "old"), el("span", "arrow", "→"), scalar(a, "new"));
-      section.append(swap);
-    } else if (isEmpty(b)) section.append(renderValue(a));
-    else {
-      const pair = el("div", "pair");
-      const left = el("div", "side"), right = el("div", "side");
-      left.append(el("div", "side-label", "Avant"), renderValue(b));
-      right.append(el("div", "side-label", "Après"), renderValue(a, b));
-      pair.append(left, right);
-      section.append(pair);
+    } else {
+      rows.push([FIELD_LABELS[key] || label(key), isEmpty(b) ? scalar("—", "v none") : renderValue(b), renderValue(a, b)]);
+      continue;
     }
     box.append(section);
   }
+  if (rows.length) box.prepend(diffTable(rows));
+}
+
+/** Fixed-width Champ / Avant / Après table: long values wrap inside their column instead of squeezing it. */
+function diffTable(rows) {
+  const table = el("table", "diff");
+  const head = el("tr");
+  for (const name of ["Champ", "Avant", "Après"]) head.append(el("th", "", name));
+  const thead = el("thead");
+  thead.append(head);
+  table.append(thead);
+  const body = el("tbody");
+  for (const [name, before, after] of rows) {
+    const row = el("tr");
+    const [a, b, c] = [el("th", "", name), el("td"), el("td")];
+    a.scope = "row";
+    b.append(before); c.append(after);
+    row.append(a, b, c);
+    body.append(row);
+  }
+  table.append(body);
+  return table;
 }
 
 function renderFull(box, state, node, { markChanges }) {

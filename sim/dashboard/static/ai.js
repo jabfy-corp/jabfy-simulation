@@ -4,6 +4,7 @@ import { $, el, text, options, feedback } from "./ui.js";
 import { AgentLive } from "./agent-live.js";
 import { AGENT_MODELS, explainError } from "./labels.js";
 import { LEVELS, actionsOf } from "./fil.js";
+import { commandsLabel, verdictsOf } from "./tracking.js";
 
 const TERMINAL = new Set(["completed", "failed", "rejected", "no_action"]);
 
@@ -131,29 +132,38 @@ export class AIInspector {
     const list = el("ul", "ai-steps");
     actions.append(actionsSummary, list);
     const reply = el("p", "ai-reply");
-    const link = el("button", "link-button", "Voir chaque étape dans le Graphe");
+    const number = this.live.cur.ask === null ? 1 : this.live.turns.length + 1;
+    const pill = el("span", "cmd-pill");
+    const dot = el("span", "cmd-dot");
+    const pillText = el("span", "cmd-text");
+    pill.append(dot, pillText);
+    const link = el("button", "turn-graph", `Tour ${number}`);
     link.type = "button";
-    link.addEventListener("click", () => this.onGraph?.());
+    link.title = `Voir le tour ${number} dans le graphe`;
+    link.addEventListener("click", () => { this.live.showTurn(number - 1); this.onGraph?.(number); });
+    const foot = el("div", "msg-foot");
+    foot.append(pill, link);
+    foot.hidden = true;
     const agent = el("div", "msg agent");
     agent.dataset.mode = "travail";
-    agent.append(think, actions, reply, link);
+    agent.append(think, actions, reply, foot);
     thread.append(el("div", "msg user", prompt), agent);
-    const turn = { agent, think, summary, body, actions, actionsSummary, list, reply, link, started: performance.now(), touched: false, done: false };
+    const turn = { agent, think, summary, body, actions, actionsSummary, list, reply, link: foot, pill, pillText, number, started: performance.now(), touched: false, done: false };
     thread.scrollTop = thread.scrollHeight;
     return turn;
   }
 
   renderTurn() {
-    const turn = this.turn, live = this.live, final = live.final;
+    const turn = this.turn, live = this.live, own = live.turns[turn?.number - 1] || live.cur, final = own?.final;
     if (!turn || turn.done) return;
-    if (live.streamEnded && !final) {
+    if (own.streamEnded && !final) {
       turn.done = true; turn.agent.dataset.mode = "echec";
       turn.summary.textContent = "Sans réponse";
       turn.reply.textContent = "La connexion avec l’agent a été interrompue avant la fin de la réponse.";
-      turn.think.hidden = !live.thought.trim();
+      turn.think.hidden = !own.thought.trim();
       return;
     }
-    const thought = live.thought.trim();
+    const thought = own.thought.trim();
     turn.body.textContent = thought;
     turn.think.hidden = !!final && !thought;
     if (thought && !turn.touched) turn.think.open = !final;
@@ -166,11 +176,16 @@ export class AIInspector {
       return li;
     }));
     turn.link.hidden = !final;
+    if (final) {
+      const label = commandsLabel(verdictsOf(own));
+      turn.pillText.textContent = label.text;
+      turn.pill.dataset.done = label.done ? "oui" : "non";
+    }
     if (!final) {
       turn.summary.textContent = thought ? "Réflexion en cours…" : "L’agent réfléchit…";
       turn.reply.textContent = "";
     } else {
-      const thinkSeconds = live.thoughtEnd != null ? Math.round((live.thoughtEnd - live.thoughtStart) / 1000) : 0;
+      const thinkSeconds = own.thoughtEnd != null ? Math.round((own.thoughtEnd - own.thoughtStart) / 1000) : 0;
       const seconds = Math.max(1, Math.round((performance.now() - turn.started) / 1000));
       turn.summary.textContent = thought && thinkSeconds >= 1 ? `Réfléchi ${thinkSeconds} s` : `Répondu en ${seconds} s`;
       turn.agent.dataset.mode = final.statut === "failed" ? "echec" : "fini";

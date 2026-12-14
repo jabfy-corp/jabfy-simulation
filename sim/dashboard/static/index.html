@@ -13,16 +13,8 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Aller au contenu</a>
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="JABFY, accueil du simulateur"><span class="brand-mark" aria-hidden="true">⌘</span> JABFY <span class="brand-context">/ Simulation</span></a>
-      <div class="header-actions"><span id="connection" class="connection" role="status">Connexion…</span><button id="save-home" class="primary" disabled>Enregistrer la maison</button></div>
-    </header>
-    <main id="main">
-      <div class="workspace-heading"><div><p class="eyebrow">Un espace pour expérimenter</p><h1 id="home-title">Votre maison simulée</h1></div><p id="save-status" class="save-status" role="status">Chargement de la maison…</p></div>
-      <div id="notice" class="notice" role="status" hidden></div>
-      <div class="workspace">
-        <div class="scene-col">
-        <section class="scene-panel" aria-label="Vue 3D de la maison">
+    <main id="main" class="stage">
+      <section class="scene-panel" aria-label="Vue 3D de la maison">
           <div class="scene-toolbar"><div class="segmented" aria-label="Mode de navigation"><button id="orbit-mode" class="active" aria-pressed="true">Vue d’ensemble</button><button id="visit-mode" aria-pressed="false">Visiter</button></div><button id="fit-view" class="quiet-button">Recentrer</button></div>
           <div id="scene" class="scene"><p class="scene-loading" id="scene-loading">Construction de la maison…</p></div>
           <div id="room-shortcuts" class="room-shortcuts" aria-label="Visiter une pièce"></div>
@@ -30,20 +22,20 @@
           <div id="walk-pad" class="walk-pad" aria-label="Déplacement en visite" hidden><button data-walk="forward" aria-label="Avancer">↑</button><div><button data-walk="left" aria-label="Aller à gauche">←</button><button data-walk="back" aria-label="Reculer">↓</button><button data-walk="right" aria-label="Aller à droite">→</button></div></div>
           <div class="scene-empty" id="scene-empty" hidden><h2>Votre première pièce</h2><p>Ajoutez une pièce dans le panneau Maison, puis placez-y vos appareils.</p></div>
         </section>
-        <section class="home-state observation" aria-label="Ce que fait l’agent">
-          <div class="graph-bar"><p id="home-status" class="graph-status" data-mode="repos" role="status">Prêt.</p><p id="home-summary" class="graph-summary" role="status" hidden></p></div>
-          <div class="obs-body">
-            <div class="obs-timeline"><div class="timeline-head"><h3>Actions de l’agent</h3><span id="home-total" class="muted tiny"></span></div>
-              <div id="home-events" class="timeline" role="listbox" aria-label="Actions de l’agent, dans l’ordre" tabindex="0"></div></div>
-            <div id="home-detail" class="step-panel"></div>
-          </div>
-        </section>
-        </div>
-        <aside class="inspector" aria-label="Édition et contrôle">
-          <div class="tabs" role="tablist" aria-label="Panneaux"><button id="tab-home" role="tab" aria-selected="true" aria-controls="panel-home" data-tab="home">Maison</button><button id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" data-tab="device" tabindex="-1">Appareil</button><button id="tab-ai" role="tab" aria-selected="false" aria-controls="panel-ai" data-tab="ai" tabindex="-1">IA</button><button id="tab-graph" role="tab" aria-selected="false" aria-controls="panel-graph" data-tab="graph" tabindex="-1">Graphe</button></div>
+      <div class="brandbar"><a class="brand" href="/" aria-label="JABFY, accueil du simulateur">JABFY</a><span id="connection" class="connection" role="status">Connexion…</span><span id="simulation-summary" class="brand-count"></span></div>
+      <div class="toggles" role="toolbar" aria-label="Panneaux">
+        <button id="toggle-ai" class="toggle" type="button" aria-pressed="true" aria-controls="dock-ai">IA</button>
+        <button id="toggle-graph" class="toggle" type="button" aria-pressed="false" aria-controls="dock-graph">Graphe</button>
+        <button id="toggle-gear" class="toggle gear" type="button" aria-pressed="false" aria-controls="dock-gear" aria-label="Maison et appareils" title="Maison et appareils"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm7.4-2.2a1.2 1.2 0 0 0 .24 1.32l.04.04a1.45 1.45 0 1 1-2.05 2.05l-.04-.04a1.2 1.2 0 0 0-1.32-.24 1.2 1.2 0 0 0-.73 1.1v.12a1.45 1.45 0 1 1-2.9 0v-.06a1.2 1.2 0 0 0-.78-1.1 1.2 1.2 0 0 0-1.32.24l-.04.04a1.45 1.45 0 1 1-2.05-2.05l.04-.04a1.2 1.2 0 0 0 .24-1.32 1.2 1.2 0 0 0-1.1-.73H5a1.45 1.45 0 1 1 0-2.9h.06a1.2 1.2 0 0 0 1.1-.78 1.2 1.2 0 0 0-.24-1.32l-.04-.04a1.45 1.45 0 1 1 2.05-2.05l.04.04a1.2 1.2 0 0 0 1.32.24h.06a1.2 1.2 0 0 0 .73-1.1V5a1.45 1.45 0 1 1 2.9 0v.06a1.2 1.2 0 0 0 .73 1.1 1.2 1.2 0 0 0 1.32-.24l.04-.04a1.45 1.45 0 1 1 2.05 2.05l-.04.04a1.2 1.2 0 0 0-.24 1.32v.06a1.2 1.2 0 0 0 1.1.73H19a1.45 1.45 0 1 1 0 2.9h-.06a1.2 1.2 0 0 0-1.1.73Z"/></svg></button>
+      </div>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <aside id="dock-gear" class="float gear-panel" aria-label="Maison et appareils" hidden>
+        <div class="float-head"><div class="tabs" role="tablist" aria-label="Maison et appareils"><button id="tab-home" role="tab" aria-selected="true" aria-controls="panel-home" data-tab="home">Maison</button><button id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" data-tab="device" tabindex="-1">Appareil</button></div><button class="close" type="button" data-close="gear" aria-label="Fermer">×</button></div>
+        <div class="float-body">
           <section id="panel-home" class="tab-panel" role="tabpanel" aria-labelledby="tab-home">
             <div class="panel-heading"><h2>Composer la maison</h2><span class="tag">1 niveau</span></div>
             <p class="muted small">Modifiez le plan, puis enregistrez pour appliquer la configuration à la simulation.</p>
+            <div class="save-row"><button id="save-home" class="primary" disabled>Enregistrer la maison</button><p id="save-status" class="save-status" role="status">Chargement de la maison…</p></div>
             <label class="field">Nom de la maison<input id="home-name" maxlength="100" autocomplete="off"></label>
             <div class="subheading"><h3>Pièces</h3><button id="add-room" class="small-button">+ Ajouter</button></div>
             <label class="field">Pièce à modifier<select id="room-select"></select></label>
@@ -64,12 +56,20 @@
             <div id="device-edit" hidden><form id="device-form" class="form-grid"></form><p class="muted tiny">Les positions X / Z sont relatives à la pièce, en mètres.</p><button id="delete-device" class="danger-link">Supprimer cet appareil</button></div>
             <div class="divider"></div><div class="subheading"><h3>Piloter en direct</h3></div><p id="device-state" class="state-reading">Aucun appareil sélectionné</p><div id="manual-controls" class="stack"></div><p id="control-feedback" class="feedback" role="status"></p>
           </section>
-          <section id="panel-ai" class="tab-panel ai-panel" role="tabpanel" aria-labelledby="tab-ai" hidden>
+        </div>
+      </aside>
+      <aside id="dock-ai" class="float ai-dock" aria-label="Agent IA">
+        <div class="float-head"><h2>Agent</h2><button class="close" type="button" data-close="ai" aria-label="Fermer">×</button></div>
+        <div id="panel-ai" class="ai-panel">
             <div id="ai-thread" class="ai-thread" role="log" aria-live="polite" aria-label="Conversation avec l’agent"><p id="ai-empty" class="ai-empty">Écrivez à l’agent : la conversation continue d’un message à l’autre.</p></div>
             <p id="ai-feedback" class="feedback" role="status"></p>
             <form id="ai-form" class="ai-form"><label class="sr" for="ai-prompt">Votre message</label><textarea id="ai-prompt" rows="2" maxlength="4000" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></textarea><select id="ai-model" class="sr" aria-label="Modèle"><option value="">Aucun modèle chargé</option></select><div class="ai-actions"><p id="ai-status" class="ai-status" role="status">Vérification du modèle…</p><label class="ai-level">Réflexion<select id="ai-level" aria-label="Niveau de réflexion"></select></label><button id="new-conversation" type="button" class="quiet-button">Nouvelle conversation</button><button id="ask-ai" type="submit" class="primary" disabled>Envoyer</button></div></form>
-          </section>
-          <section id="panel-graph" class="tab-panel graph-panel" role="tabpanel" aria-labelledby="tab-graph" hidden>
+          </div>
+      </aside>
+      <section id="dock-graph" class="float graph-dock observation" aria-label="Graphe de l’agent" hidden>
+        <div class="float-head"><div class="tabs" role="tablist" aria-label="Vues du graphe"><button id="gtab-steps" role="tab" aria-selected="true" data-gtab="steps">Étapes</button><button id="gtab-track" role="tab" aria-selected="false" data-gtab="track" tabindex="-1">Suivi d’état sur les tours</button></div><div id="graph-turns" class="turns" aria-label="Tours de la conversation" hidden></div><button class="close" type="button" data-close="graph" aria-label="Fermer">×</button></div>
+        <div id="panel-graph" class="graph-panel">
+          <div id="gpanel-steps" class="gpanel">
             <div class="graph-top">
               <form id="graph-form" class="graph-form"><label class="graph-ask"><span class="sr">Votre demande</span><input id="graph-prompt" maxlength="4000" autocomplete="off" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></label><select id="graph-model" class="sr" aria-label="Modèle"><option value="qwen4">qwen4</option></select><button id="graph-send" type="submit" class="primary" disabled>Envoyer à l’agent</button></form>
               <div id="graph-devices" class="graph-devices" aria-label="État des lampes"></div>
@@ -85,11 +85,11 @@
                 <div id="graph-detail" class="step-panel"></div>
               </div>
             </div>
-          </section>
-        </aside>
-      </div>
+          </div>
+          <div id="gpanel-track" class="gpanel" hidden><div id="graph-track" class="track-box"></div></div>
+        </div>
+      </section>
     </main>
-    <footer><span>JABFY SIM · Prototype local</span><span id="simulation-summary">Appareils virtuels, états réels du simulateur.</span></footer>
     <noscript><p class="notice">Activez JavaScript pour éditer et visiter la maison.</p></noscript>
   </body>
 </html>
