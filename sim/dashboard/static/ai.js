@@ -25,7 +25,15 @@ export class AIInspector {
     this.graph = null;
     this.turn = null;
     options($("ai-level"), LEVELS);
-    this.live.listeners.push(() => this.renderTurn());
+    this.users = [];
+    this.focus = null;
+    this.shownSeen = 0;
+    this.live.listeners.push(() => {
+      this.renderTurn();
+      if (this.live.shown !== this.shownSeen && !this.busy && this.users.length) this.focusTurn(this.live.shown + 1);
+      this.shownSeen = this.live.shown;
+    });
+    new ResizeObserver(() => this.keepView()).observe($("ai-thread"));
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
     $("ai-prompt").addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); this.send(); } });
     $("new-conversation").addEventListener("click", () => this.newConversation());
@@ -36,10 +44,24 @@ export class AIInspector {
     if (this.busy) return;
     this.live.newConversation();
     this.runId = null; this.run = null; this.turn = null;
+    this.users = []; this.focus = null; this.shownSeen = 0;
     this.live.reset();
     $("ai-thread").replaceChildren(this.emptyNote);
     $("ai-prompt").value = "";
     this.say("Nouvelle conversation : l’agent ne tient plus compte des échanges précédents.");
+  }
+
+  /** Brings the question of turn n (and its reply below) to the top of the thread. */
+  focusTurn(n) {
+    this.focus = n;
+    this.keepView();
+  }
+
+  keepView() {
+    const thread = $("ai-thread");
+    const user = this.focus ? this.users[this.focus - 1] : null;
+    if (user && user.isConnected) thread.scrollTop += user.getBoundingClientRect().top - thread.getBoundingClientRect().top;
+    else thread.scrollTop = thread.scrollHeight;
   }
 
   async open() { if (!this.loaded && !this.loading) await this.refresh(); }
@@ -58,7 +80,6 @@ export class AIInspector {
       const chosen = known.length ? known : this.modelsAvailable ? [{ value: "qwen4", label: "qwen4" }] : [];
       const list = chosen.length ? chosen : [{ value: "", label: "Aucun modèle disponible" }];
       options($("ai-model"), list, chosen.some((m) => m.value === "qwen4") ? "qwen4" : undefined);
-      this.graph?.setModels(list, $("ai-model").value);
       const unavailableReason = data.available === false && /ollama/i.test(String(data.reason || ""))
         ? "Ollama est indisponible. Démarrez Ollama avec un modèle local."
         : data.reason || "Aucun modèle local disponible.";
@@ -66,7 +87,6 @@ export class AIInspector {
     } else {
       this.modelsAvailable = false;
       options($("ai-model"), [{ value: "", label: "IA indisponible" }]);
-      this.graph?.setModels([{ value: "", label: "IA indisponible" }]);
       text($("ai-status"), `IA indisponible : ${models.reason.message}`);
     }
     this.loading = false; this.loaded = true;
@@ -78,7 +98,6 @@ export class AIInspector {
     const blocked = !this.modelsAvailable || this.busy || this.getDirty();
     $("ask-ai").disabled = blocked;
     $("new-conversation").disabled = this.busy;
-    this.graph?.setBusy(blocked, this.getDirty() ? "Enregistrez la maison avant d’envoyer une demande." : "");
     if (this.getDirty()) this.say("Enregistrez la maison avant d’envoyer une consigne.");
   }
 
@@ -90,6 +109,7 @@ export class AIInspector {
   async send(model = $("ai-model").value, prompt = $("ai-prompt").value) {
     if (this.busy || this.getDirty() || !model || !prompt.trim()) return;
     this.busy = true;
+    this.focus = null;
     this.run = null;
     const level = $("ai-level").value;
     this.update(); this.say("");
@@ -147,7 +167,9 @@ export class AIInspector {
     const agent = el("div", "msg agent");
     agent.dataset.mode = "travail";
     agent.append(think, actions, reply, foot);
-    thread.append(el("div", "msg user", prompt), agent);
+    const user = el("div", "msg user", prompt);
+    this.users[number - 1] = user;
+    thread.append(user, agent);
     const turn = { agent, think, summary, body, actions, actionsSummary, list, reply, link: foot, pill, pillText, number, started: performance.now(), touched: false, done: false };
     thread.scrollTop = thread.scrollHeight;
     return turn;
@@ -192,7 +214,6 @@ export class AIInspector {
       turn.reply.textContent = final.message_final || final.erreur || "—";
       turn.done = true;
     }
-    const thread = $("ai-thread");
-    thread.scrollTop = thread.scrollHeight;
+    this.keepView();
   }
 }

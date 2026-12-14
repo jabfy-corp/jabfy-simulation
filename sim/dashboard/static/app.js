@@ -213,7 +213,6 @@ async function poll() {
     }
     revision = state.home_revision;
     scene?.updateState(state.devices);
-    graph?.updateDevices();
     controls?.update(state, true);
     ai?.update(state.home_revision);
     for (const [id, row] of editor.deviceRows) {
@@ -238,8 +237,8 @@ async function start() {
       onChange: draftChanged, onSelect: selectDevice,
       onError: (message) => { userError = message; notice(message, true); },
     });
-    ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: () => setDock("graph", true) });
-    graph = new GraphView(ai.live, { getDevices: () => state?.devices, onSend: (model, prompt) => ai.send(model, prompt) });
+    ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: (n) => { setDock("graph", true); ai?.focusTurn(n); } });
+    graph = new GraphView(ai.live);
     new Observation(ai.live, "graph", { panel: "dock-graph", nameOf: (id) => state?.devices?.find((device) => device.id === id)?.name || id });
     ai.graph = graph;
     editor.load(home);

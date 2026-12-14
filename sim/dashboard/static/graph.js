@@ -1,6 +1,6 @@
 /** « Graphe » tab: draws the agent's real LangGraph structure (from Core) and lights it from the live run. */
 import { api } from "./api.js";
-import { $, el, text, options } from "./ui.js";
+import { $, el, text } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
 import { nodeId, seconds } from "./obs.js";
 
@@ -191,18 +191,14 @@ function route(a, b, layout) {
 }
 
 export class GraphView {
-  constructor(live, { getDevices, onSend }) {
+  constructor(live) {
     this.live = live;
-    this.getDevices = getDevices;
-    this.onSend = onSend;
     this.structure = null;
     this.loading = false;
     this.nodeEls = new Map();
     this.edgeEls = [];
     this.frameEls = new Map();
-    this.lastDeviceStates = new Map();
     live.listeners.push(() => this.update());
-    $("graph-form").addEventListener("submit", (event) => { event.preventDefault(); this.onSend($("graph-model").value, $("graph-prompt").value); });
     this.wireCanvas();
     setInterval(() => { if (this.live.nodes.some((n) => n.t1 == null) && !this.live.final) this.tick(); }, 250);
   }
@@ -345,7 +341,6 @@ export class GraphView {
   }
 
   update() {
-    this.updateDevices();
     if (!this.layout) return;
     const nodes = this.live.nodes;
     const seen = new Map();
@@ -400,26 +395,5 @@ export class GraphView {
   selectedId() {
     const node = this.live.nodes[this.live.selected];
     return node ? this.idOf(node) : null;
-  }
-
-  setModels(items, value) { options($("graph-model"), items, value); }
-
-  setBusy(busy, reason) {
-    $("graph-send").disabled = busy || Boolean(reason);
-    $("graph-send").title = reason || "";
-  }
-
-  updateDevices() {
-    const box = $("graph-devices");
-    const devices = (this.getDevices() || []).filter((d) => ["on_off_light", "dimmer_light", "rgb_bulb"].includes(d.type));
-    box.replaceChildren();
-    for (const device of devices) {
-      const on = device.state?.state === "ON";
-      const changed = this.lastDeviceStates.has(device.id) && this.lastDeviceStates.get(device.id) !== on;
-      this.lastDeviceStates.set(device.id, on);
-      const chip = el("span", `lampe ${on ? "on" : "off"}${changed ? " change" : ""}`);
-      chip.append(el("i"), el("span", "", device.name || device.id), el("b", "", on ? "allumée" : "éteinte"));
-      box.append(chip);
-    }
   }
 }

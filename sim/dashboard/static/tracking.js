@@ -22,7 +22,16 @@ export function commandsLabel(verdicts) {
   return { text: `${plural(ok, "commande")} exécutée${ok > 1 ? "s" : ""}, ${plural(refused, "refusée")}`, done: ok > 0 };
 }
 
-const stateText = (state) => Object.entries(state || {}).map(([k, v]) => `${k} ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ");
+const VERDICT_FR = { executee: "exécutée", refusee: "refusée", invalide: "invalide", echec: "échec" };
+const verdictFr = (word) => VERDICT_FR[word] || word;
+
+const stateParts = (key, value) => {
+  if (key === "state") return value === "ON" ? "allumée" : value === "OFF" ? "éteinte" : String(value);
+  if (key === "brightness") return `luminosité ${value} %`;
+  return `${key} ${typeof value === "object" ? JSON.stringify(value) : value}`;
+};
+
+export const stateText = (state) => Object.entries(state || {}).map(([k, v]) => stateParts(k, v)).join(" · ");
 
 const devicesOf = (state) => state?.maison?.devices || [];
 
@@ -57,7 +66,7 @@ export function trackRows(turns, nameOf = (id) => id) {
     kind: "garde", label: "Verdicts du garde", before: "—",
     afters: used.map((t) => {
       const list = verdictsOf(t);
-      return list.length ? list.map((v) => `${verdictWord(v) || "verdict"}${v.device_id ? ` · ${nameOf(v.device_id) || v.device_id}` : ""}`).join(" ; ") : "aucun";
+      return list.length ? list.map((v) => `${verdictFr(verdictWord(v)) || "verdict"}${v.device_id ? ` · ${nameOf(v.device_id) || v.device_id}` : ""}`).join(" ; ") : "aucun";
     }),
   });
   return { columns, rows };

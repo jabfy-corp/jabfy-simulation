@@ -67,23 +67,19 @@
           </div>
       </aside>
       <section id="dock-graph" class="float graph-dock observation" aria-label="Graphe de l’agent" hidden>
-        <div class="float-head"><div class="tabs" role="tablist" aria-label="Vues du graphe"><button id="gtab-steps" role="tab" aria-selected="true" data-gtab="steps">Étapes</button><button id="gtab-track" role="tab" aria-selected="false" data-gtab="track" tabindex="-1">Suivi d’état sur les tours</button></div><div id="graph-turns" class="turns" aria-label="Tours de la conversation" hidden></div><button class="close" type="button" data-close="graph" aria-label="Fermer">×</button></div>
+        <div class="float-head"><div class="tabs" role="tablist" aria-label="Vues du graphe"><button id="gtab-steps" role="tab" aria-selected="true" data-gtab="steps">Étapes</button><button id="gtab-track" role="tab" aria-selected="false" data-gtab="track" tabindex="-1">Suivi d’état sur les tours</button></div><button class="close" type="button" data-close="graph" aria-label="Fermer">×</button></div>
         <div id="panel-graph" class="graph-panel">
           <div id="gpanel-steps" class="gpanel">
-            <div class="graph-top">
-              <form id="graph-form" class="graph-form"><label class="graph-ask"><span class="sr">Votre demande</span><input id="graph-prompt" maxlength="4000" autocomplete="off" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></label><select id="graph-model" class="sr" aria-label="Modèle"><option value="qwen4">qwen4</option></select><button id="graph-send" type="submit" class="primary" disabled>Envoyer à l’agent</button></form>
-              <div id="graph-devices" class="graph-devices" aria-label="État des lampes"></div>
-            </div>
             <div class="graph-bar"><p id="graph-status" class="graph-status" data-mode="repos" role="status">Chargement du graphe…</p><p id="graph-summary" class="graph-summary" role="status" hidden></p><p id="graph-feedback" class="feedback" role="status"></p></div>
             <div class="graph-body">
               <div class="graph-canvas"><svg id="graph-svg" role="img" aria-label="Graphe de l’agent : les étapes par lesquelles passe une demande" preserveAspectRatio="xMidYMid meet"></svg>
                 <div class="graph-tools" role="group" aria-label="Zoom du graphe"><button id="graph-zoom-in" type="button" aria-label="Agrandir" title="Agrandir (molette)">+</button><button id="graph-zoom-out" type="button" aria-label="Réduire" title="Réduire (molette)">−</button><button id="graph-fit" type="button" title="Tout voir dans le cadre">Ajuster</button></div>
                 <p class="graph-legend"><span class="k-plein"></span>enchaînement <span class="k-cond"></span>choix de l’agent <span class="k-pris"></span>chemin parcouru</p></div>
               <div class="graph-side">
-                <div class="timeline-head"><h3>Actions de l’agent</h3><span id="graph-total" class="muted tiny"></span></div>
-                <div id="graph-events" class="timeline" role="listbox" aria-label="Actions de l’agent, dans l’ordre" tabindex="0"></div>
-                <div id="graph-detail" class="step-panel"></div>
+                <div class="timeline-head"><h3>Tours de la conversation</h3><span id="graph-total" class="muted tiny"></span></div>
+                <div id="graph-events" class="turn-list" role="listbox" aria-label="Tours et actions de l’agent, dans l’ordre" tabindex="0"></div>
               </div>
+              <div id="graph-detail" class="step-panel"></div>
             </div>
           </div>
           <div id="gpanel-track" class="gpanel" hidden><div id="graph-track" class="track-box"></div></div>

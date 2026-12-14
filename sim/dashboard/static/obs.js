@@ -1,7 +1,7 @@
 /** Observation of one agent run: status, one-sentence summary, timeline and chosen-step detail. */
 import { $, el, text } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
-import { commandCounts, trackRows } from "./tracking.js";
+import { commandCounts, commandsLabel, verdictsOf, trackRows } from "./tracking.js";
 import { kindOf, KINDS, VIEWS, headline, renderStep, seconds as secs } from "./state-view.js";
 
 export const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -22,23 +22,7 @@ export class Observation {
 
   idOf(node) { return nodeId(node); }
 
-  render() { this.renderTurns(); this.renderStatus(); this.renderTimeline(); this.renderDetail(); this.renderTrack(); }
-
-  /** One button per kept turn: the graph and the steps below show the chosen one. */
-  renderTurns() {
-    const bar = document.getElementById(`${this.p}-turns`);
-    if (!bar) return;
-    const live = this.live;
-    bar.hidden = live.turns.length < 2;
-    bar.replaceChildren(el("span", "turns-label", "Tour"), ...live.turns.map((turn, index) => {
-      const button = el("button", live.shown === index ? "active" : "", String(turn.n));
-      button.type = "button";
-      button.setAttribute("aria-pressed", String(live.shown === index));
-      button.title = turn.ask ? `Tour ${turn.n} : ${turn.ask}` : `Tour ${turn.n}`;
-      button.addEventListener("click", () => live.showTurn(index));
-      return button;
-    }));
-  }
+  render() { this.renderStatus(); this.renderTimeline(); this.renderDetail(); this.renderTrack(); }
 
   /** What the agent follows, element by element: its value before the first turn and after each turn. */
   renderTrack() {
@@ -101,46 +85,48 @@ export class Observation {
     box.replaceChildren(el("span", "", understood), el("b", "", ` → ${outcome}`));
   }
 
-  /** Gantt-like list of every action in order: kind, name, a bar placed on the run's time scale, duration. */
+  /** Every kept turn, one under the other: question, summary, then its steps. The chosen turn and step are highlighted. */
   renderTimeline() {
     const list = $(`${this.p}-events`);
     const live = this.live;
     const keep = list.scrollTop;
     list.replaceChildren();
-    if (!live.nodes.length) {
-      list.append(el("p", "empty", live.started ? "En file d’attente chez AgentOS…" : "Les actions de l’agent s’afficheront ici, dans l’ordre."));
+    const used = live.turns.filter((t) => t.ask !== null || t.nodes.length);
+    if (!used.length) {
+      list.append(el("p", "empty", live.started ? "En file d’attente chez AgentOS…" : "Les tours de la conversation s’afficheront ici."));
       text($(`${this.p}-total`), "");
       return;
     }
-    const t0 = live.nodes[0].t0;
     const now = Date.now() / 1000;
-    const end = Math.max(...live.nodes.map((n) => n.t1 ?? now), t0 + 0.001);
-    const span = end - t0;
-    live.nodes.forEach((node, index) => {
-      const running = node.t1 == null;
-      const kind = kindOf(node);
-      const row = el("button", `tl-row k-${kind}${running ? " running" : node.error ? " error" : ""}${live.selected === index ? " selected" : ""}${node.path.length ? " inner" : ""}`);
-      row.type = "button";
+    live.turns.forEach((turn, index) => {
+      if (turn.ask === null && !turn.nodes.length) return;
+      const chosen = live.shown === index;
+      const row = el("div", `turn-row${chosen ? " chosen" : ""}`);
       row.setAttribute("role", "option");
-      row.setAttribute("aria-selected", String(live.selected === index));
-      row.tabIndex = -1;
-      const track = el("span", "tl-track");
-      const bar = el("i", "tl-bar");
-      bar.style.left = `${((node.t0 - t0) / span) * 100}%`;
-      bar.style.width = `max(4px, ${(((node.t1 ?? now) - node.t0) / span) * 100}%)`;
-      track.append(bar);
-      row.append(el("span", "tl-dot"), el("span", "tl-name", frenchName(this.idOf(node))), track, el("span", "tl-time", running ? "…" : secs(((node.t1 ?? now) - node.t0) * 1000)));
-      row.title = `${KINDS[kind]} · ${frenchHint(this.idOf(node))}`;
-      row.addEventListener("click", () => live.select(index));
+      row.setAttribute("aria-selected", String(chosen));
+      const head = el("button", "turn-head");
+      head.type = "button";
+      const summary = turn.final ? commandsLabel(verdictsOf(turn)).text : "en cours…";
+      head.append(el("strong", "", turn.ask ? `Tour ${turn.n} · ${turn.ask}` : `Tour ${turn.n}`), el("span", "turn-sum", summary));
+      head.addEventListener("click", () => live.showTurn(index));
+      const steps = el("div", "turn-steps");
+      turn.nodes.forEach((node, j) => {
+        const running = node.t1 == null;
+        const kind = kindOf(node);
+        const pick = chosen && live.selected === j;
+        const chip = el("button", `step-chip k-${kind}${running ? " running" : node.error ? " error" : ""}${pick ? " selected" : ""}`);
+        chip.type = "button";
+        chip.title = `${KINDS[kind]} · ${frenchHint(this.idOf(node))}`;
+        chip.append(el("span", "tl-dot"), el("span", "", frenchName(this.idOf(node))), el("span", "chip-time", running ? "…" : secs(((node.t1 ?? now) - node.t0) * 1000)));
+        chip.addEventListener("click", () => { if (!chosen) live.showTurn(index); live.select(j); });
+        steps.append(chip);
+      });
+      row.append(head, steps);
       list.append(row);
     });
-    text($(`${this.p}-total`), `${live.nodes.length} étape${live.nodes.length > 1 ? "s" : ""} · ${secs(span * 1000)}`);
+    const stepCount = used.reduce((sum, t) => sum + t.nodes.length, 0);
+    text($(`${this.p}-total`), `${used.length} tour${used.length > 1 ? "s" : ""} · ${stepCount} étape${stepCount > 1 ? "s" : ""}`);
     list.scrollTop = keep;
-    const chosen = list.querySelector(".selected");
-    if (chosen) {
-      if (chosen.offsetTop < list.scrollTop) list.scrollTop = chosen.offsetTop;
-      else if (chosen.offsetTop + chosen.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = chosen.offsetTop + chosen.offsetHeight - list.clientHeight;
-    }
   }
 
   /** The single state panel: header of the chosen action, a four-way switch, then the uniform view. */
