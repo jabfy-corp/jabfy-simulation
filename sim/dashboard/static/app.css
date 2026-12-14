@@ -388,3 +388,5 @@ table.diff td.chg { background: #e0eed0; border-radius: 0; }
 .step-chip.running .tl-dot { animation: halo 1.4s ease-in-out infinite; }
 .chip-time { color: var(--muted); font-variant-numeric: tabular-nums; }
 
+.ai-thread > .msg { flex: none; }
+.ai-thread { padding-bottom: 12px; }
