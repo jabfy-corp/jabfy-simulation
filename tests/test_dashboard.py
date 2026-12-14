@@ -319,3 +319,28 @@ def test_agent_live_keeps_one_conversation_until_reset_in_node():
     script = Path(__file__).parent / "agent_live.test.mjs"
     done = subprocess.run([node, str(script)], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_observation_logic_in_node():
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if node is None:
+        import pytest
+        pytest.skip("node absent")
+    script = Path(__file__).parent / "obs.test.mjs"
+    done = subprocess.run([node, str(script)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
+def test_home_panel_has_the_observation_ids_and_obs_module_is_served():
+    from sim.dashboard.app import STATIC
+
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for ident in ("home-status", "home-summary", "home-events", "home-total", "home-detail",
+                  "graph-status", "graph-summary", "graph-events", "timeline-total", "graph-detail"):
+        assert f'id="{ident}"' in html, ident
+    assert (STATIC / "obs.js").is_file()
+    assert "observation" in html

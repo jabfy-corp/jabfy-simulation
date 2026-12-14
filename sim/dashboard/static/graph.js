@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { $, el, text, options } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
-import { kindOf, KINDS, VIEWS, headline, renderStep, seconds as secs } from "./state-view.js";
+import { nodeId, seconds } from "./obs.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const NW = 140, NH = 60, ROW = 16, PADX = 10, SIDE = 50, TITLE = 36, COLGAP = 22, MARGIN = 12, TOPLANE = 26, BOTLANE = 40, SAT = 34, STACK = 24;
@@ -14,7 +14,6 @@ const wrap = (words, max) => {
   }
   return lines;
 };
-const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 const svg = (tag, attrs = {}, content) => {
   const node = document.createElementNS(NS, tag);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -203,10 +202,8 @@ export class GraphView {
     this.frameEls = new Map();
     this.lastDeviceStates = new Map();
     live.listeners.push(() => this.update());
-    document.addEventListener("keydown", (event) => this.keyboard(event));
     $("graph-form").addEventListener("submit", (event) => { event.preventDefault(); this.onSend($("graph-model").value, $("graph-prompt").value); });
     this.wireCanvas();
-    this.renderDetail();
     setInterval(() => { if (this.live.nodes.some((n) => n.t1 == null) && !this.live.final) this.tick(); }, 250);
   }
 
@@ -331,7 +328,7 @@ export class GraphView {
     root.addEventListener("pointercancel", end);
   }
 
-  idOf(node) { return node.path.length ? `${node.path.join(":")}:${node.name}` : node.name; }
+  idOf(node) { return nodeId(node); }
 
   pick(id) {
     const index = this.live.nodes.map((n) => this.idOf(n)).lastIndexOf(id);
@@ -345,12 +342,11 @@ export class GraphView {
       const running = this.live.nodes.filter((n) => this.idOf(n) === id && n.t1 == null);
       if (running.length) text(refs.time, seconds((now - running[running.length - 1].t0) * 1000));
     }
-    this.renderTimeline();
   }
 
   update() {
     this.updateDevices();
-    if (!this.layout) { this.renderDetail(); return; }
+    if (!this.layout) return;
     const nodes = this.live.nodes;
     const seen = new Map();
     for (const node of nodes) {
@@ -399,150 +395,11 @@ export class GraphView {
       path.setAttribute("class", `g-edge${edge.conditional ? " cond" : ""}${used ? " pris" : ""}`);
       path.setAttribute("marker-end", used ? "url(#flèche-prise)" : "url(#flèche)");
     }
-    this.renderStatus();
-    this.renderTimeline();
-    this.renderDetail();
   }
 
   selectedId() {
     const node = this.live.nodes[this.live.selected];
     return node ? this.idOf(node) : null;
-  }
-
-  renderStatus() {
-    const live = this.live, nodes = live.nodes;
-    const running = [...nodes].reverse().find((n) => n.t1 == null);
-    let message = "Prêt. Envoyez une demande pour voir l’agent travailler.", mode = "repos";
-    if (live.final) {
-      const ok = live.final.statut !== "failed";
-      message = ok ? `Terminé en ${seconds(((nodes.at(-1)?.t1 ?? live.final.t) - (live.started ?? nodes[0]?.t0 ?? 0)) * 1000)}.` : "La demande n’a pas abouti.";
-      mode = ok ? "fini" : "echec";
-    } else if (running) { message = `${frenchName(this.idOf(running))}…`; mode = "travail"; }
-    else if (live.started) { message = "En file d’attente chez AgentOS…"; mode = "travail"; }
-    $("graph-status").dataset.mode = mode;
-    text($("graph-status"), message);
-    this.renderSummary();
-  }
-
-  /** One plain sentence: what the agent understood and what happened to the commands. */
-  renderSummary() {
-    const box = $("graph-summary"), live = this.live;
-    const final = live.final;
-    box.hidden = !final;
-    if (!final) return;
-    if (final.statut === "failed") { text(box, `Rien n’a été fait : ${final.erreur || final.message_final || "la demande a échoué"}.`); return; }
-    const state = live.last || {};
-    const plan = final.plan ?? state.plan;
-    const verdicts = final.verdicts || state.verdicts || [];
-    const refused = verdicts.filter((v) => /refus|reject|den|block|interdit/i.test(String(v.verdict || v.status || v.decision || ""))).length;
-    const ok = verdicts.length - refused;
-    const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
-    let outcome;
-    if (!verdicts.length) outcome = "aucune commande envoyée à la maison";
-    else if (!refused) outcome = `${plural(ok, "commande")} vérifiée${ok > 1 ? "s" : ""} et exécutée${ok > 1 ? "s" : ""}`;
-    else outcome = `${plural(ok, "commande")} exécutée${ok > 1 ? "s" : ""}, ${plural(refused, "refusée")} par la vérification`;
-    const understood = plan?.demande_comprise ? `A compris : ${plan.demande_comprise}` : "Demande traitée";
-    box.replaceChildren(el("span", "", understood), el("b", "", ` → ${outcome}`));
-  }
-
-  /** Gantt-like list of every action in order: kind, name, a bar placed on the run's time scale, duration. */
-  renderTimeline() {
-    const list = $("graph-events");
-    const live = this.live;
-    const keep = list.scrollTop;
-    list.replaceChildren();
-    if (!live.nodes.length) {
-      list.append(el("p", "empty", live.started ? "En file d’attente chez AgentOS…" : "Les actions de l’agent s’afficheront ici, dans l’ordre."));
-      text($("timeline-total"), "");
-      return;
-    }
-    const t0 = live.nodes[0].t0;
-    const now = Date.now() / 1000;
-    const end = Math.max(...live.nodes.map((n) => n.t1 ?? now), t0 + 0.001);
-    const span = end - t0;
-    live.nodes.forEach((node, index) => {
-      const running = node.t1 == null;
-      const kind = kindOf(node);
-      const row = el("button", `tl-row k-${kind}${running ? " running" : node.error ? " error" : ""}${live.selected === index ? " selected" : ""}${node.path.length ? " inner" : ""}`);
-      row.type = "button";
-      row.setAttribute("role", "option");
-      row.setAttribute("aria-selected", String(live.selected === index));
-      row.tabIndex = -1;
-      const track = el("span", "tl-track");
-      const bar = el("i", "tl-bar");
-      bar.style.left = `${((node.t0 - t0) / span) * 100}%`;
-      bar.style.width = `max(4px, ${(((node.t1 ?? now) - node.t0) / span) * 100}%)`;
-      track.append(bar);
-      row.append(el("span", "tl-dot"), el("span", "tl-name", frenchName(this.idOf(node))), track, el("span", "tl-time", running ? "…" : secs(((node.t1 ?? now) - node.t0) * 1000)));
-      row.title = `${KINDS[kind]} · ${frenchHint(this.idOf(node))}`;
-      row.addEventListener("click", () => live.select(index));
-      list.append(row);
-    });
-    text($("timeline-total"), `${live.nodes.length} étape${live.nodes.length > 1 ? "s" : ""} · ${secs(span * 1000)}`);
-    list.scrollTop = keep;
-    const chosen = list.querySelector(".selected");
-    if (chosen) {
-      if (chosen.offsetTop < list.scrollTop) list.scrollTop = chosen.offsetTop;
-      else if (chosen.offsetTop + chosen.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = chosen.offsetTop + chosen.offsetHeight - list.clientHeight;
-    }
-  }
-
-  /** The single state panel: header of the chosen action, a four-way switch, then the uniform view. */
-  renderDetail() {
-    for (const id of ["graph-detail", "home-detail"]) this.renderDetailInto($(id));
-  }
-
-  renderDetailInto(box) {
-    const live = this.live;
-    const node = live.nodes[live.selected];
-    const body = box.querySelector(".step-body");
-    const keep = body ? body.scrollTop : 0;
-    this.view ??= "changes";
-    const sameNode = box.dataset.node === String(live.selected) && box.dataset.view === this.view;
-    box.replaceChildren();
-    if (!node) {
-      box.append(el("p", "empty", box.id === "home-detail" ? "Envoyez une demande à l’agent : son état apparaîtra ici, action après action." : "Choisissez une action dans la liste ou sur le graphe : vous verrez ce que l’agent savait, ce qu’il a reçu et ce qu’il a changé."));
-      return;
-    }
-    const id = this.idOf(node), kind = kindOf(node);
-    const head = el("header", `step-head k-${kind}`);
-    const title = el("div", "step-title");
-    title.append(el("span", `kind-chip k-${kind}`, KINDS[kind]), el("h3", "", frenchName(id)),
-      el("span", "step-time", node.t1 == null ? "en cours…" : secs((node.t1 - node.t0) * 1000)));
-    const nav = el("div", "step-nav");
-    const prev = el("button", "icon-button", "←"), next = el("button", "icon-button", "→");
-    prev.type = next.type = "button";
-    prev.title = "Action précédente (←)"; next.title = "Action suivante (→)";
-    prev.disabled = live.selected === 0; next.disabled = live.selected >= live.nodes.length - 1;
-    prev.addEventListener("click", () => live.move(-1)); next.addEventListener("click", () => live.move(1));
-    nav.append(el("span", "step-count", `${live.selected + 1} / ${live.nodes.length}`), prev, next);
-    title.append(nav);
-    head.append(title);
-    const line = headline(node);
-    head.append(el("p", "step-line", line || frenchHint(id)));
-    const tabs = el("div", "view-switch");
-    tabs.setAttribute("role", "tablist");
-    for (const [value, name] of VIEWS) {
-      const tab = el("button", this.view === value ? "active" : "", name);
-      tab.type = "button"; tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", String(this.view === value));
-      tab.addEventListener("click", () => { this.view = value; this.renderDetail(); });
-      tabs.append(tab);
-    }
-    const content = el("div", "step-body");
-    renderStep(content, node, this.view);
-    box.dataset.node = String(live.selected); box.dataset.view = this.view;
-    box.append(head, tabs, content);
-    if (sameNode) content.scrollTop = keep;
-  }
-
-  keyboard(event) {
-    if (!$("panel-graph") || $("panel-graph").hidden) return;
-    if (event.target.closest("input, textarea, select") || event.metaKey || event.ctrlKey || event.altKey) return;
-    const live = this.live;
-    const moves = { ArrowLeft: () => live.move(-1), ArrowUp: () => live.move(-1), ArrowRight: () => live.move(1), ArrowDown: () => live.move(1), Home: () => live.goto("start"), End: () => live.goto("end") };
-    const views = { 1: "changes", 2: "input", 3: "output", 4: "state" };
-    if (moves[event.key]) { event.preventDefault(); moves[event.key](); }
-    else if (views[event.key]) { this.view = views[event.key]; this.renderDetail(); }
   }
 
   setModels(items, value) { options($("graph-model"), items, value); }

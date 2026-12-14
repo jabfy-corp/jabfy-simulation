@@ -30,7 +30,14 @@
           <div id="walk-pad" class="walk-pad" aria-label="Déplacement en visite" hidden><button data-walk="forward" aria-label="Avancer">↑</button><div><button data-walk="left" aria-label="Aller à gauche">←</button><button data-walk="back" aria-label="Reculer">↓</button><button data-walk="right" aria-label="Aller à droite">→</button></div></div>
           <div class="scene-empty" id="scene-empty" hidden><h2>Votre première pièce</h2><p>Ajoutez une pièce dans le panneau Maison, puis placez-y vos appareils.</p></div>
         </section>
-        <section class="home-state" aria-label="État de l’agent"><div id="home-detail" class="step-panel"></div></section>
+        <section class="home-state observation" aria-label="Ce que fait l’agent">
+          <div class="graph-bar"><p id="home-status" class="graph-status" data-mode="repos" role="status">Prêt.</p><p id="home-summary" class="graph-summary" role="status" hidden></p></div>
+          <div class="obs-body">
+            <div class="obs-timeline"><div class="timeline-head"><h3>Actions de l’agent</h3><span id="home-total" class="muted tiny"></span></div>
+              <div id="home-events" class="timeline" role="listbox" aria-label="Actions de l’agent, dans l’ordre" tabindex="0"></div></div>
+            <div id="home-detail" class="step-panel"></div>
+          </div>
+        </section>
         </div>
         <aside class="inspector" aria-label="Édition et contrôle">
           <div class="tabs" role="tablist" aria-label="Panneaux"><button id="tab-home" role="tab" aria-selected="true" aria-controls="panel-home" data-tab="home">Maison</button><button id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" data-tab="device" tabindex="-1">Appareil</button><button id="tab-ai" role="tab" aria-selected="false" aria-controls="panel-ai" data-tab="ai" tabindex="-1">IA</button><button id="tab-graph" role="tab" aria-selected="false" aria-controls="panel-graph" data-tab="graph" tabindex="-1">Graphe</button></div>

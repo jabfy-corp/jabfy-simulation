@@ -4,6 +4,7 @@ export class AgentLive {
   constructor() {
     this.token = 0;
     this.listeners = [];
+    this.view = "changes";
     this.newConversation();
     this.reset();
   }
@@ -18,6 +19,8 @@ export class AgentLive {
     this.selected = null; this.follow = true; this.started = null; this.token += 1;
     this.notify();
   }
+
+  setView(value) { this.view = value; this.notify(); }
 
   notify() { for (const listener of this.listeners) listener(this); }
 

@@ -5,6 +5,7 @@ import { HouseEditor } from "./editor.js";
 import { DeviceControls, describeState } from "./controls.js";
 import { AIInspector } from "./ai.js";
 import { GraphView } from "./graph.js";
+import { Observation } from "./obs.js";
 import { $, el, text, clock } from "./ui.js";
 
 let scene;
@@ -208,6 +209,8 @@ async function start() {
     });
     ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: () => showTab("graph") });
     graph = new GraphView(ai.live, { getDevices: () => state?.devices, onSend: (model, prompt) => ai.send(model, prompt) });
+    new Observation(ai.live, "home");
+    new Observation(ai.live, "graph", { panel: "panel-graph" });
     ai.graph = graph;
     editor.load(home);
     if (activeTab === "ai" || activeTab === "graph") ai.open();

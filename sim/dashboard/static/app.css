@@ -327,3 +327,74 @@ footer { margin: 8px 36px 0; }
 .graph-canvas svg { cursor: grab; touch-action: none; }
 .graph-canvas svg.panning { cursor: grabbing; }
 @media (max-width: 1000px) { .scene-col { position: static; } .scene-col .scene-panel { height: 470px; } }
+
+/* Page responsive : police racine fluide, colonnes fluides, texte lisible (plancher 12 px) */
+html { font-size: clamp(15px, 0.54vw + 8.2px, 23px); }
+main, .site-header, footer { margin-left: clamp(14px, 2.2vw, 56px); margin-right: clamp(14px, 2.2vw, 56px); max-width: none; }
+.site-header { height: 5rem; }
+h1 { font-size: 1.8rem; }
+h2 { font-size: 1.06rem; }
+h3 { font-size: .8rem; }
+.brand { font-size: 1.25rem; }
+.brand-context { font-size: .8rem; }
+.connection { font-size: .75rem; }
+.eyebrow { font-size: .75rem; }
+.save-status { font-size: .75rem; max-width: 26rem; }
+.workspace { grid-template-columns: minmax(0, 1fr) clamp(340px, 25vw, 640px); gap: clamp(12px, 1.2vw, 28px); }
+.scene-col { position: static; min-width: 0; }
+.scene-col .scene-panel { height: clamp(380px, 64vh, 1100px); min-height: 340px; }
+.inspector { position: sticky; top: 12px; }
+.tab-panel { max-height: calc(100vh - 6rem); min-height: 0; padding: 1.2rem; }
+.tabs button { font-size: .85rem; }
+.segmented button, .room-shortcuts button { font-size: .78rem; }
+.scene-caption, .tag, .tiny, .device-list .device-state { font-size: .75rem; }
+.small, .field, .field input, .field select, .field textarea, .primary, .secondary, .quiet-button, .small-button, .device-list button, .automation-item, .proposal ol, summary, .feedback { font-size: .85rem; }
+.walk-pad button { width: 2.4rem; height: 2.4rem; }
+footer { font-size: .75rem; }
+.graph-summary { font-size: 1rem; }
+.graph-form input, .graph-form select { font-size: .9rem; }
+.graph-form label, .graph-status, .lampe, .tl-row, .step-count, .step-time, .timeline .empty, .step-body .empty { font-size: .8rem; }
+.tl-time, .chip, .kv-row > span:first-child, .kv-row > b, .field-block > h4, .foot, .bubble.tool, .call, .card-title, .kind-chip, .bubble-role, .side-label { font-size: .78rem; }
+.step-title h3 { font-size: 1.05rem; }
+.step-line { font-size: .92rem; }
+.step-body, .view-switch button { font-size: .85rem; }
+.ai-form textarea, .ai-reply { font-size: 1rem; }
+.ai-status, .ai-done, .link-button, .ai-actions .primary { font-size: .85rem; }
+.tl-row { grid-template-columns: .7rem minmax(7rem, 11rem) 1fr 3.4rem; }
+.timeline { max-height: none; }
+.kv-row { grid-template-columns: 8rem 1fr; }
+
+/* Panneau d'observation sous la maison */
+.home-state { margin-top: clamp(10px, 1vw, 20px); }
+.observation { display: flex; flex-direction: column; gap: .5rem; container-type: inline-size; }
+.observation .graph-status { margin: 0; }
+.observation .graph-summary { margin: 0; }
+.obs-body { display: grid; grid-template-columns: 1fr; gap: .8rem; align-items: start; }
+.obs-timeline { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.home-state .timeline { max-height: 22rem; }
+.home-state .step-panel { height: auto; min-height: 14rem; flex: none; }
+.home-state .step-body { max-height: 26rem; }
+@container (min-width: 760px) {
+  .obs-body { grid-template-columns: minmax(18rem, 5fr) minmax(0, 6fr); }
+}
+
+@media (max-width: 1280px) {
+  .workspace { grid-template-columns: minmax(0, 1fr) 330px; }
+}
+@media (max-width: 1000px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .inspector { position: static; }
+  .tab-panel { max-height: none; }
+  .scene-col .scene-panel { height: clamp(340px, 55vh, 560px); }
+}
+@media (max-width: 760px) {
+  html { font-size: 15px; }
+  .site-header { height: auto; min-height: 64px; flex-wrap: wrap; padding: 8px 0; }
+  .brand-context { display: none; }
+  .save-status { max-width: none; text-align: left; }
+  .workspace-heading { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .scene-col .scene-panel { height: 62vh; min-height: 320px; }
+  .tl-row { grid-template-columns: .7rem minmax(5rem, 8rem) 1fr 3rem; }
+  .pair { grid-template-columns: 1fr; }
+  .kv-row { grid-template-columns: 1fr; gap: 2px; }
+}
