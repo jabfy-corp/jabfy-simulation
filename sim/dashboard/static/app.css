@@ -398,3 +398,5 @@ footer { font-size: .75rem; }
   .pair { grid-template-columns: 1fr; }
   .kv-row { grid-template-columns: 1fr; gap: 2px; }
 }
+.observation .graph-bar { flex-wrap: wrap; gap: .4rem 1rem; }
+.observation .graph-summary { flex: 1 1 16rem; }
