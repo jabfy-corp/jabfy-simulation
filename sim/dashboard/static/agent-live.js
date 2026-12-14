@@ -16,7 +16,7 @@ export class AgentLive {
 
   reset() {
     this.nodes = []; this.open = {}; this.lastByPath = {}; this.last = null; this.final = null;
-    this.thought = ""; this.selected = null; this.follow = true; this.started = null; this.token += 1;
+    this.thought = ""; this.thoughtStart = null; this.thoughtEnd = null; this.streamEnded = false; this.selected = null; this.follow = true; this.started = null; this.token += 1;
     this.notify();
   }
 
@@ -72,7 +72,7 @@ export class AgentLive {
         }
       }
     };
-    pump().then(() => rejectAccepted(new Error("Le flux s’est fermé avant l’acceptation de la demande.")), rejectAccepted);
+    pump().then(() => { rejectAccepted(new Error("Le flux s’est fermé avant l’acceptation de la demande.")); if (token === this.token) { this.streamEnded = true; this.notify(); } }, rejectAccepted);
     return accepted;
   }
 
@@ -96,7 +96,7 @@ export class AgentLive {
       const node = this.open[event.tache];
       if (node) { node.t1 = event.t; node.error = event.erreur || null; }
     }
-    if (event.kind === "pensee") this.thought += event.texte;
+    if (event.kind === "pensee") { this.thought += event.texte; const now = performance.now(); this.thoughtStart ??= now; this.thoughtEnd = now; }
     if (event.kind === "fin") this.final = event;
     this.notify();
   }

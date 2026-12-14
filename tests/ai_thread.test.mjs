@@ -27,4 +27,36 @@ ai.newConversation();
 assert.deepEqual(byId["ai-thread"].children, [byId["ai-empty"]]);
 ai.addTurn("après la remise à zéro");
 assert.equal(byId["ai-thread"].children.length, 2);
-console.log("ok");
+
+const hiddenOf = (turn) => turn.think.hidden;
+let clock = 0;
+globalThis.performance = { now: () => clock };
+
+ai.live.reset(); clock = 0;
+ai.turn = ai.addTurn("sans pensée");
+ai.renderTurn();
+assert.equal(hiddenOf(ai.turn), false, "à Aucune, l'attente reste visible");
+assert.equal(ai.turn.summary.textContent, "L’agent réfléchit…");
+
+ai.live.reset(); clock = 0;
+ai.turn = ai.addTurn("flux coupé");
+ai.live.streamEnded = true;
+ai.renderTurn();
+assert.equal(ai.turn.done, true);
+assert.equal(ai.turn.agent.dataset.mode, "echec");
+assert.match(ai.turn.reply.textContent, /interrompu/);
+
+ai.live.reset(); clock = 0;
+ai.turn = ai.addTurn("pensée mesurée");
+clock = 1000; ai.live.apply({ kind: "pensee", texte: "a" });
+clock = 5000; ai.live.apply({ kind: "pensee", texte: "b" });
+clock = 9000; ai.live.apply({ kind: "fin", statut: "ok", message_final: "fait" });
+ai.renderTurn();
+assert.equal(ai.turn.summary.textContent, "Réfléchi 4 s");
+
+ai.live.reset(); clock = 0;
+ai.turn = ai.addTurn("sans pensée mesurable");
+clock = 3000; ai.live.apply({ kind: "fin", statut: "ok", message_final: "fait" });
+ai.renderTurn();
+assert.equal(ai.turn.summary.textContent, "Répondu en 3 s");
+console.log("ok tours");

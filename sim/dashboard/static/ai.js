@@ -98,7 +98,7 @@ export class AIInspector {
       const { prompt_id: id } = await this.live.start(model, prompt, level || undefined);
       this.runId = id;
       let run = await api.run(id);
-      while (this.runId === id && !TERMINAL.has(run.status)) {
+      while (this.runId === id && !TERMINAL.has(run.status) && !this.turn.done) {
         this.render(run);
         await new Promise((resolve) => setTimeout(resolve, 500));
         run = await api.run(id);
@@ -146,9 +146,16 @@ export class AIInspector {
   renderTurn() {
     const turn = this.turn, live = this.live, final = live.final;
     if (!turn || turn.done) return;
+    if (live.streamEnded && !final) {
+      turn.done = true; turn.agent.dataset.mode = "echec";
+      turn.summary.textContent = "Sans réponse";
+      turn.reply.textContent = "La connexion avec l’agent a été interrompue avant la fin de la réponse.";
+      turn.think.hidden = !live.thought.trim();
+      return;
+    }
     const thought = live.thought.trim();
     turn.body.textContent = thought;
-    turn.think.hidden = !thought && !final;
+    turn.think.hidden = !!final && !thought;
     if (thought && !turn.touched) turn.think.open = !final;
     const list = actionsOf(final, (id) => this.getHome()?.devices.find((d) => d.id === id)?.name || id);
     turn.actions.hidden = !list.length;
@@ -163,8 +170,9 @@ export class AIInspector {
       turn.summary.textContent = thought ? "Réflexion en cours…" : "L’agent réfléchit…";
       turn.reply.textContent = "";
     } else {
+      const thinkSeconds = live.thoughtEnd != null ? Math.round((live.thoughtEnd - live.thoughtStart) / 1000) : 0;
       const seconds = Math.max(1, Math.round((performance.now() - turn.started) / 1000));
-      turn.summary.textContent = thought ? `Réfléchi ${seconds} s` : "Pas de pensée à ce niveau";
+      turn.summary.textContent = thought && thinkSeconds >= 1 ? `Réfléchi ${thinkSeconds} s` : `Répondu en ${seconds} s`;
       turn.agent.dataset.mode = final.statut === "failed" ? "echec" : "fini";
       turn.reply.textContent = final.message_final || final.erreur || "—";
       turn.done = true;
