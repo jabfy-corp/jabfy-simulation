@@ -3,9 +3,9 @@ import { api } from "./api.js";
 import { $, el, text, options, feedback } from "./ui.js";
 import { AgentLive } from "./agent-live.js";
 import { AGENT_MODELS, explainError } from "./labels.js";
+import { LEVELS, actionsOf } from "./fil.js";
 
 const TERMINAL = new Set(["completed", "failed", "rejected", "no_action"]);
-const STEP_LABELS = { pending: "en attente", requested: "demandée", approved: "approuvée", rejected: "refusée", executed: "exécutée", failed: "échec" };
 
 export class AIInspector {
   constructor({ getHome, getDirty, onAction, onGraph }) {
@@ -21,7 +21,9 @@ export class AIInspector {
     this.modelsAvailable = false;
     this.live = new AgentLive();
     this.graph = null;
-    this.live.listeners.push(() => this.renderAnswer());
+    this.turn = null;
+    options($("ai-level"), LEVELS);
+    this.live.listeners.push(() => this.renderTurn());
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
     $("ai-prompt").addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); this.send(); } });
     $("new-conversation").addEventListener("click", () => this.newConversation());
@@ -31,8 +33,9 @@ export class AIInspector {
   newConversation() {
     if (this.busy) return;
     this.live.newConversation();
-    this.runId = null; this.run = null;
+    this.runId = null; this.run = null; this.turn = null;
     this.live.reset();
+    $("ai-thread").replaceChildren($("ai-empty"));
     $("ai-prompt").value = "";
     this.say("Nouvelle conversation : l’agent ne tient plus compte des échanges précédents.");
   }
@@ -86,9 +89,12 @@ export class AIInspector {
     if (this.busy || this.getDirty() || !model || !prompt.trim()) return;
     this.busy = true;
     this.run = null;
+    const level = $("ai-level").value;
     this.update(); this.say("");
+    this.turn = this.addTurn(prompt);
+    $("ai-prompt").value = "";
     try {
-      const { prompt_id: id } = await this.live.start(model, prompt);
+      const { prompt_id: id } = await this.live.start(model, prompt, level || undefined);
       this.runId = id;
       let run = await api.run(id);
       while (this.runId === id && !TERMINAL.has(run.status)) {
@@ -98,44 +104,71 @@ export class AIInspector {
       }
       this.render(run);
       if (run.status === "failed" || run.status === "rejected") this.say(explainError(run.error, model), true);
-    } catch (error) { this.say(explainError(error.message, model), true); }
+    } catch (error) {
+      this.say(explainError(error.message, model), true);
+      if (this.turn && !this.turn.done) { this.turn.done = true; this.turn.agent.dataset.mode = "echec"; this.turn.summary.textContent = "Sans réponse"; this.turn.reply.textContent = explainError(error.message, model); }
+    }
     finally { this.busy = false; this.update(); this.onAction?.(); }
   }
 
   render(run) {
     this.run = run;
-    this.renderAnswer();
+    this.renderTurn();
   }
 
-  /** One calm card: the agent's answer, the commands it ran, and a link to the Graphe. */
-  renderAnswer() {
-    const box = $("ai-answer"), live = this.live, final = live.final;
-    box.hidden = !final && !live.nodes.length;
-    if (box.hidden) return;
-    box.replaceChildren();
-    if (!final) {
-      box.dataset.mode = "travail";
-      box.append(el("p", "ai-wait", "L’agent réfléchit…"));
-      return;
-    }
-    const failed = final.statut === "failed";
-    box.dataset.mode = failed ? "echec" : "fini";
-    box.append(el("p", "ai-reply", final.message_final || final.erreur || "—"));
-    const steps = this.run?.steps || [];
-    if (steps.length) {
-      const list = el("ul", "ai-done");
-      for (const step of steps) {
-        const device = this.getHome()?.devices.find((d) => d.id === step.device_id);
-        const delay = step.delay_ms ? `après ${step.delay_ms / 1000} s · ` : "";
-        const params = Object.keys(step.params || {}).length ? ` ${Object.values(step.params).join(", ")}` : "";
-        const reason = step.reason && step.status !== "executed" ? ` (${step.reason})` : "";
-        list.append(el("li", `step-${step.status}`, `${delay}${device?.name || step.device_id} : ${step.action}${params} — ${STEP_LABELS[step.status] || step.status}${reason}`));
-      }
-      box.append(list);
-    }
+  /** A new exchange: the user's bubble, then the agent's reply that fills in as the stream arrives. */
+  addTurn(prompt) {
+    const thread = $("ai-thread");
+    $("ai-empty").remove();
+    const think = el("details", "ai-think");
+    const summary = el("summary", "", "Réflexion…");
+    const body = el("pre", "ai-think-body");
+    think.append(summary, body);
+    think.addEventListener("toggle", () => { turn.touched = true; });
+    const actions = el("details", "ai-actions-log");
+    const actionsSummary = el("summary", "", "Actions");
+    const list = el("ul", "ai-steps");
+    actions.append(actionsSummary, list);
+    const reply = el("p", "ai-reply");
     const link = el("button", "link-button", "Voir chaque étape dans le Graphe");
     link.type = "button";
     link.addEventListener("click", () => this.onGraph?.());
-    box.append(link);
+    const agent = el("div", "msg agent");
+    agent.dataset.mode = "travail";
+    agent.append(think, actions, reply, link);
+    thread.append(el("div", "msg user", prompt), agent);
+    const turn = { agent, think, summary, body, actions, actionsSummary, list, reply, link, started: performance.now(), touched: false, done: false };
+    thread.scrollTop = thread.scrollHeight;
+    return turn;
+  }
+
+  renderTurn() {
+    const turn = this.turn, live = this.live, final = live.final;
+    if (!turn || turn.done) return;
+    const thought = live.thought.trim();
+    turn.body.textContent = thought;
+    turn.think.hidden = !thought && !final;
+    if (thought && !turn.touched) turn.think.open = !final;
+    const list = actionsOf(final, (id) => this.getHome()?.devices.find((d) => d.id === id)?.name || id);
+    turn.actions.hidden = !list.length;
+    turn.actionsSummary.textContent = `Actions (${list.length})`;
+    turn.list.replaceChildren(...list.map((a) => {
+      const li = el("li", `step-${a.state}`);
+      li.append(el("span", "ai-step-label", a.label), el("span", "ai-step-detail", a.detail));
+      return li;
+    }));
+    turn.link.hidden = !final;
+    if (!final) {
+      turn.summary.textContent = thought ? "Réflexion en cours…" : "L’agent réfléchit…";
+      turn.reply.textContent = "";
+    } else {
+      const seconds = Math.max(1, Math.round((performance.now() - turn.started) / 1000));
+      turn.summary.textContent = thought ? `Réfléchi ${seconds} s` : "Pas de pensée à ce niveau";
+      turn.agent.dataset.mode = final.statut === "failed" ? "echec" : "fini";
+      turn.reply.textContent = final.message_final || final.erreur || "—";
+      turn.done = true;
+    }
+    const thread = $("ai-thread");
+    thread.scrollTop = thread.scrollHeight;
   }
 }

@@ -214,21 +214,31 @@ body[data-mode="graph"] .tab-panel.graph-panel { max-height: none; min-height: 0
 .g-loop.pris text { fill: #fdfbf3; }
 
 /* Onglet IA */
-.ai-panel { display: flex; flex-direction: column; gap: 14px; }
-.ai-form textarea { width: 100%; resize: none; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 13px 14px; font-size: 14px; line-height: 1.55; color: #293b30; }
+.ai-panel { display: flex; flex-direction: column; gap: 10px; }
+.ai-thread { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 260px; max-height: calc(100vh - 360px); overflow-y: auto; padding: 2px 4px 2px 0; scrollbar-width: thin; scrollbar-color: #d8decf transparent; }
+.ai-empty { margin: auto; color: var(--muted); font-size: 13px; text-align: center; max-width: 280px; line-height: 1.6; }
+.msg.user { align-self: flex-end; max-width: 85%; background: #e8efdf; color: #1f3a2a; border-radius: 14px 14px 4px 14px; padding: 9px 13px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.msg.agent { align-self: flex-start; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.ai-think, .ai-actions-log { font-size: 12px; color: var(--muted); }
+.ai-think summary, .ai-actions-log summary { cursor: pointer; padding: 2px 0; }
+.msg.agent[data-mode="travail"] .ai-think summary::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c9a227; margin-right: 8px; animation: halo 1.4s ease-in-out infinite; }
+.ai-think-body { margin: 4px 0 2px; padding: 8px 12px; border-left: 2px solid var(--line); font: inherit; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; color: #5b7150; }
+.ai-steps { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.ai-steps li { display: flex; flex-direction: column; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; line-height: 1.45; }
+.ai-step-label { color: #293b30; font-weight: 600; }
+.ai-step-detail { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.ai-steps li.step-ok { border-left: 3px solid var(--green); }
+.ai-steps li.step-refuse, .ai-steps li.step-echec { border-left: 3px solid #a85a3e; }
+.ai-form textarea { width: 100%; resize: none; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 11px 13px; font-size: 14px; line-height: 1.5; color: #293b30; }
 .ai-form textarea:focus { border-color: #86ad73; }
-.ai-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.ai-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; }
 .ai-status { margin: 0; font-size: 11px; color: var(--muted); }
-.ai-actions .primary { padding: 10px 22px; font-size: 12px; }
-.ai-actions #new-conversation { margin-left: auto; }
+.ai-level { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-left: auto; }
+.ai-level select { font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #293b30; }
+.ai-actions .primary { padding: 9px 20px; font-size: 12px; }
 .ai-panel .feedback { margin: 0; }
-.ai-answer { border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
-.ai-wait { margin: 0; color: #8a6d0b; font-size: 13px; display: flex; align-items: center; gap: 9px; }
-.ai-wait::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #c9a227; animation: halo 1.4s ease-in-out infinite; }
 .ai-reply { margin: 0; font-size: 15px; line-height: 1.6; color: #1f3a2a; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-answer[data-mode="echec"] .ai-reply { color: #a85a3e; }
-.ai-done { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.6; color: #5b7150; }
-.ai-done li::before { content: "✓"; color: var(--green); margin-right: 8px; }
+.msg.agent[data-mode="echec"] .ai-reply { color: #a85a3e; }
 .link-button { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--green); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Graphe : mode observation */

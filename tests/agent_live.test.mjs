@@ -17,4 +17,12 @@ assert.deepEqual(Object.keys(bodies[1]).sort(), ["conversation_id", "model", "pr
 live.newConversation();
 await live.start("qwen4", "bonjour");
 assert.notEqual(bodies[2].conversation_id, bodies[0].conversation_id);
+await live.start("qwen4", "éteins-la", "aucune");
+assert.equal(bodies[3].reflexion, "aucune");
+live.apply({ kind: "tache_debut", tache: "t1", noeud: "agent", chemin: [], t: 1 });
+live.apply({ kind: "pensee", noeud: "agent", texte: "Je regarde " });
+live.apply({ kind: "pensee", noeud: "agent", texte: "la lampe." });
+assert.equal(live.thought, "Je regarde la lampe.");
+live.reset();
+assert.equal(live.thought, "");
 console.log("agent-live ok");

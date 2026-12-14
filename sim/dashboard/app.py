@@ -68,6 +68,7 @@ class ProposalInput(InputModel):
     model: str = Field(min_length=1, max_length=200)
     prompt: str = Field(min_length=1, max_length=4000)
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{1,64}$")
+    reflexion: Literal["aucune", "faible", "moyenne", "elevee"] | None = None
 
 
 def same_origin(request: Request) -> None:

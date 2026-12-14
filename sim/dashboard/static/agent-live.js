@@ -16,7 +16,7 @@ export class AgentLive {
 
   reset() {
     this.nodes = []; this.open = {}; this.lastByPath = {}; this.last = null; this.final = null;
-    this.selected = null; this.follow = true; this.started = null; this.token += 1;
+    this.thought = ""; this.selected = null; this.follow = true; this.started = null; this.token += 1;
     this.notify();
   }
 
@@ -39,11 +39,11 @@ export class AgentLive {
 
   goto(edge) { if (this.nodes.length) this.select(edge === "start" ? 0 : this.nodes.length - 1); }
 
-  async start(model, prompt) {
+  async start(model, prompt, reflexion) {
     this.reset();
     const token = this.token;
     const response = await fetch("/api/ai/prompt/stream", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, prompt, conversation_id: this.conversation }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, prompt, conversation_id: this.conversation, ...(reflexion ? { reflexion } : {}) }),
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -96,6 +96,7 @@ export class AgentLive {
       const node = this.open[event.tache];
       if (node) { node.t1 = event.t; node.error = event.erreur || null; }
     }
+    if (event.kind === "pensee") this.thought += event.texte;
     if (event.kind === "fin") this.final = event;
     this.notify();
   }

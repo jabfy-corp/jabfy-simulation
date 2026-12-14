@@ -378,6 +378,15 @@ def test_prompt_stream_is_relayed_from_core_as_server_sent_events(house_api):
     assert sent[-1] == ("/prompt/stream", body)
 
 
+def test_prompt_stream_relays_the_reasoning_level_and_refuses_unknown_ones(house_api):
+    sent = []
+    house_api.app.state.core_client.stream = lambda path, body: sent.append(body) or iter([])
+    body = {"model": "qwen4", "prompt": "oui", "reflexion": "moyenne"}
+    assert house_api.client.post("/api/ai/prompt/stream", json=body).status_code == 200
+    assert sent[-1] == body
+    assert house_api.client.post("/api/ai/prompt/stream", json={**body, "reflexion": "max"}).status_code == 422
+
+
 def test_prompt_stream_is_guarded_like_prompt(house_api):
     house_api.app.state.core_client.stream = lambda path, body: iter([])
     client = house_api.client
