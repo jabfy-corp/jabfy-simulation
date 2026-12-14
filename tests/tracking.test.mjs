@@ -6,6 +6,8 @@ assert.deepEqual(
   commandCounts([{ verdict: "executee" }, { verdict: "refusee" }, { verdict: "a_confirmer" }, { verdict: "echec" }, { verdict: "invalide" }]),
   { total: 5, ok: 1, confirm: 1, refused: 1, fail: 2 },
 );
+assert.deepEqual(commandCounts([{ verdict: "lu" }, { verdict: "non_tentee" }]), { total: 1, ok: 0, confirm: 0, refused: 0, fail: 1 });
+assert.equal(commandsLabel([{ verdict: "lu" }]).text, "aucune commande");
 assert.equal(commandsLabel([]).text, "aucune commande");
 assert.equal(commandsLabel([]).done, false);
 assert.equal(commandsLabel([{ verdict: "executee" }]).text, "1 commande exécutée");

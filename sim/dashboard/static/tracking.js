@@ -2,17 +2,18 @@
 
 const verdictWord = (v) => String(v.verdict || v.status || v.decision || "");
 
-/** The core's words: only « executee » counts as done. */
+/** The core's words (guard.py, reponse.py): a reading is not a command; any other unknown word counts as done, as before. */
 const kindOf = (word) => {
-  if (word === "executee") return "ok";
+  if (word === "lu") return "read";
   if (word === "a_confirmer") return "confirm";
-  if (/^refus/i.test(word)) return "refused";
-  return "fail";
+  if (/^refus|reject|den|block|interdit/i.test(word)) return "refused";
+  if (["echec", "invalide", "non_tentee"].includes(word)) return "fail";
+  return "ok";
 };
 
 /** Commands by outcome, from a turn's verdicts. */
 export function commandCounts(verdicts) {
-  const list = verdicts || [];
+  const list = (verdicts || []).filter((v) => kindOf(verdictWord(v)) !== "read");
   const n = (kind) => list.filter((v) => kindOf(verdictWord(v)) === kind).length;
   return { total: list.length, ok: n("ok"), confirm: n("confirm"), refused: n("refused"), fail: n("fail") };
 }
