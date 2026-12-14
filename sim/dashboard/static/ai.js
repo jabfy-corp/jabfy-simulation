@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { $, el, text, options, feedback } from "./ui.js";
 import { AgentLive } from "./agent-live.js";
-import { AGENT_MODELS, explainError } from "./labels.js";
+import { isTextModel, explainError } from "./labels.js";
 import { LEVELS, actionsOf } from "./fil.js";
 import { commandsLabel, verdictsOf } from "./tracking.js";
 import { restore, MODEL_KEY, writeValue } from "./persist.js";
@@ -125,7 +125,7 @@ export class AIInspector {
       const items = Array.isArray(data) ? data : data.models || [];
       const modelOptions = items.map((model) => typeof model === "string" ? { value: model, label: model } : { value: model.id || model.name, label: model.name || model.id });
       this.modelsAvailable = data.available !== false && modelOptions.length > 0;
-      const known = modelOptions.filter((model) => AGENT_MODELS.includes(model.value));
+      const known = modelOptions.filter((model) => isTextModel(model.value));
       const chosen = known.length ? known : this.modelsAvailable ? [{ value: "qwen4", label: "qwen4" }] : [];
       const list = chosen.length ? chosen : [{ value: "", label: "Aucun modèle disponible" }];
       const saved = this.storage?.getItem?.(MODEL_KEY);

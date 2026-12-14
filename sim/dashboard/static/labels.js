@@ -20,6 +20,8 @@ const bare = (id) => String(id).split(":").pop();
 export const frenchName = (id) => LABELS[bare(id)]?.[0] || bare(id).replaceAll("_", " ");
 export const frenchHint = (id) => LABELS[bare(id)]?.[1] || "";
 export const AGENT_MODELS = ["qwen4", "lfm3-omni"];
+const NOT_TEXT = /^(stt|image|image[-_]edit|gpt-image-1|scene3d)$/;
+export const isTextModel = (id) => Boolean(id) && !NOT_TEXT.test(id);
 export function explainError(raw, model) {
   const message = String(raw || "");
   if (/model backend is unavailable|401|jeton|unauthorized|not found|404/i.test(message)) {
