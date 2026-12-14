@@ -21,7 +21,7 @@ def test_default_home_builds_isolated_protocol_devices_and_paired_rules():
     config = to_sim_config(home, base)
     devices = build_devices(config)
     assert len(home.rooms) == 3
-    assert len(devices) == 8
+    assert len(devices) == 9
     assert [device.id for device in devices] == [device.id for device in home.devices]
     assert {device.telemetry_topic for device in devices} == {
         f"zigbee2mqtt/sim_maison_{device.id}" for device in home.devices

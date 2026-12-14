@@ -10,6 +10,7 @@ export function describeState(device) {
     if (!state.state) return "État en attente";
     return `${state.state === "ON" ? "Allumée" : "Éteinte"}${state.brightness != null ? ` · ${Math.round(state.brightness / 254 * 100)} %` : ""}`;
   }
+  if (device.type === "smart_plug") return state.state === "ON" ? `Allumée · ${numeric(state.power, "W")} · ${numeric(state.energy, "kWh")}` : state.state === "OFF" ? `Éteinte · 0 W · ${numeric(state.energy, "kWh")}` : "État en attente";
   if (device.type === "motion_sensor") return state.occupancy ? "Présence détectée" : "Aucun mouvement";
   if (device.type === "smoke_sensor") return state.smoke ? "Alerte : fumée détectée" : "Aucune fumée";
   if (device.type === "door_lock") return state.state === "LOCK" ? "Porte verrouillée" : "Porte déverrouillée";
