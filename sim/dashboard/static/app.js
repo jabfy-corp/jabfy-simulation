@@ -37,6 +37,7 @@ function setDock(name, open) {
   const stage = $("main");
   if (name === "graph") stage.dataset.graph = open ? "open" : "closed";
   if (name === "ai") stage.dataset.ai = open ? "open" : "closed";
+  if (name === "gear") stage.dataset.gear = open ? "open" : "closed";
   if (open && name === "ai") ai?.open();
   if (open && name === "graph") { ai?.open(); graph?.open(); }
 }

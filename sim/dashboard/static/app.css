@@ -332,6 +332,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); }
 .stage[data-graph="open"] .room-shortcuts { bottom: calc(var(--graph-h) + 90px); }
 .stage[data-graph="open"] .walk-pad { bottom: calc(var(--graph-h) + 100px); }
 .stage[data-ai="closed"] .walk-pad { right: 20px; }
+.stage[data-gear="open"] .scene-caption, .stage[data-gear="open"] .room-shortcuts { left: 332px; }
 .brandbar { position: absolute; top: 16px; left: 16px; z-index: 5; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); font-size: .8rem; }
 .brand { font-size: 1rem; font-weight: 750; letter-spacing: .08em; text-decoration: none; color: var(--green-d); }
 .brand-count { color: var(--muted); }
@@ -381,7 +382,8 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); }
 .msg.agent .ai-reply { background: #fff; border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 9px 13px; }
 
 /* Barre des tours et suivi d'état */
-.turns { display: flex; gap: 6px; }
+.turns { display: flex; gap: 6px; align-items: center; }
+.turns-label { font-size: .78rem; color: var(--muted, #667); }
 .turn-btn, .turns button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--green-d); font-size: .78rem; white-space: nowrap; }
 .turns button[aria-pressed="true"], .turns button.active { background: var(--green); color: #fff; border-color: var(--green-d); }
 .track-box { flex: 1; overflow: auto; min-height: 0; }
