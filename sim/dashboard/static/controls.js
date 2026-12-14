@@ -83,11 +83,12 @@ export class DeviceControls {
     const form = el("form", "control-form");
     form.append(el("h4", "", action.label));
     const live = this.state?.devices?.find((d) => d.id === this.device.id)?.state || {};
-    const labels = { brightness: "Luminosité (0–254)", temperature: "Consigne (°C)", color: "Couleur" };
+    const white = action.action === "set_color_temp";
+    const labels = { brightness: "Luminosité (0–254)", temperature: white ? "Blanc (2500–6500 K)" : "Consigne (°C)", color: "Couleur" };
     for (const [name, schema] of Object.entries(action.params.properties || {})) {
       if (name === "color") form.append(field("Couleur", name, "#ffdc90", { type: "color" }));
       else {
-        const value = name === "temperature" ? live.occupied_heating_setpoint ?? 21 : name === "brightness" ? live.brightness ?? 180 : schema.default ?? schema.minimum ?? 0;
+        const value = name === "temperature" && white ? 2700 : name === "temperature" ? live.occupied_heating_setpoint ?? 21 : name === "brightness" ? live.brightness ?? 180 : schema.default ?? schema.minimum ?? 0;
         form.append(field(labels[name] || schema.title || humanize(name), name, value, {
           type: ["number", "integer"].includes(schema.type) ? "number" : "text",
           min: schema.minimum, max: schema.maximum, step: schema.type === "integer" ? 1 : 0.1,

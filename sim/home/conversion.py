@@ -20,7 +20,7 @@ _DEVICE_NAMES = {
     "salon_lamp": "Lampe du salon", "kitchen_light": "Éclairage cuisine",
     "salon_motion": "Mouvement salon", "front_door": "Porte d’entrée",
     "smoke_detector": "Détecteur de fumée", "salon_temp": "Température salon",
-    "salon_thermostat": "Thermostat salon",
+    "salon_thermostat": "Thermostat salon", "salon_rgb": "Ampoule couleur du salon",
 }
 
 
@@ -38,6 +38,7 @@ def default_home() -> Home:
                         room_id=room, x=x, z=z)
             for device_id, kind, room, x, z in [
                 ("salon_lamp", "dimmer_light", "salon", 3, 2.5),
+                ("salon_rgb", "rgb_bulb", "salon", 4.5, 1),
                 ("kitchen_light", "on_off_light", "cuisine", 2, 2),
                 ("salon_motion", "motion_sensor", "salon", 1, 4),
                 ("front_door", "door_lock", "entree", 5, 1),
