@@ -1,6 +1,7 @@
 /** French names for the agent's graph nodes, so the graph reads without knowing the code. */
 export const LABELS = {
   contexte: ["Lit la maison", "Charge les pièces et les appareils"],
+  confirmation: ["Vérifie ta réponse", "Un « oui » ou un « non » à une question posée avant"],
   reflechir: ["Réfléchit au plan", "Le modèle comprend la demande"],
   trouver: ["Trouve les appareils", "Associe le plan aux appareils"],
   agir: ["Prépare les commandes", "Écrit les commandes à envoyer"],
