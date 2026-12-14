@@ -242,6 +242,7 @@ Run with: `jabfy-sim run --config your_config.yaml`
 | `alarm_siren` | `state: armed/disarmed` | arm, disarm |
 | `temperature_sensor` | `temperature`, `humidity` | (read-only) |
 | `thermostat` | `setpoint`, `local_temperature` | set_temperature |
+| `smart_plug` | `state`, `power` (W), `energy` (kWh) | turn_on, turn_off, toggle |
 
 ## Tests
 

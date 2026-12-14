@@ -29,6 +29,7 @@ Servie par `sim/dashboard/app.py`. Les routes qui modifient l'état refusent les
 | `on_off_light` | switch | allumer, éteindre, basculer |
 | `dimmer_light` | switch | + luminosité |
 | `rgb_bulb` | switch | + luminosité, couleur |
+| `smart_plug` | switch | allumer, éteindre ; mesure la puissance (W) et l'énergie cumulée (kWh), en lecture seule |
 | `motion_sensor` | binary_sensor | événement `motion` |
 | `door_lock` | lock | verrouiller, déverrouiller |
 | `smoke_sensor` | binary_sensor | événements `smoke_on`, `smoke_off` |
