@@ -155,7 +155,7 @@ export class AgentLive {
   renderState(box) {
     box.replaceChildren();
     const node = this.nodes[this.selected];
-    if (!node) { box.append(el("p", "muted tiny", "Cliquez sur une étape pour voir l’état de l’agent à ce moment.")); return; }
+    if (!node) { if (box.id !== "graph-detail") box.append(el("p", "muted tiny", "Cliquez sur une étape pour voir l’état de l’agent à ce moment.")); return; }
     if (!node.after) { box.append(el("p", "muted tiny", "Cette étape n’a pas encore rendu son état.")); return; }
     const before = node.before || {};
     box.append(el("p", "muted tiny", `Après « ${frenchName(node.path.concat(node.name).join(":"))} ». Champs modifiés (en vert) : ${node.fields.join(", ") || "aucun"}.`));

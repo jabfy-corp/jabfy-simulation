@@ -20,8 +20,9 @@ export const AGENT_MODELS = ["qwen4", "lfm3-omni"];
 export function explainError(raw, model) {
   const message = String(raw || "");
   if (/model backend is unavailable|401|jeton|unauthorized|not found|404/i.test(message)) {
-    return `Le modèle « ${model || "choisi"} » ne répond pas. Choisissez « qwen4 » dans la liste, puis renvoyez la demande.`;
+    if (AGENT_MODELS.includes(model)) return `Le modèle « ${model} » ne répond pas pour le moment. Réessayez dans un instant ; si cela continue, vérifiez qu’AgentOS tourne.`;
+    return `Le modèle « ${model || "choisi"} » n’est pas utilisable par l’agent. Choisissez « qwen4 » dans la liste, puis renvoyez la demande.`;
   }
-  if (/timeout|trop de temps/i.test(message)) return "Le modèle met trop de temps à répondre. Réessayez dans un instant ou choisissez « qwen4 ».";
-  return message || "La séquence n’a pas abouti.";
+  if (/timeout|trop de temps/i.test(message)) return "Le modèle met trop de temps à répondre. Réessayez dans un instant ; si cela continue, vérifiez qu’AgentOS tourne.";
+  return message ? `L’agent s’est arrêté : ${message}` : "La séquence n’a pas abouti. Renvoyez la demande.";
 }

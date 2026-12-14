@@ -4,7 +4,7 @@ import { $, el, text, options } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const NW = 160, NH = 52, ROW = 20, PADX = 12, SIDE = 24, TITLE = 34, COLGAP = 26, MARGIN = 14;
+const NW = 176, NH = 64, ROW = 20, PADX = 12, SIDE = 24, TITLE = 34, COLGAP = 20, MARGIN = 12;
 const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 const svg = (tag, attrs = {}, content) => {
   const node = document.createElementNS(NS, tag);
@@ -174,7 +174,7 @@ export class GraphView {
       const g = svg("g", { class: "g-frame", tabindex: 0, role: "button", "aria-label": `${frenchName(frame.id)} : voir les détails` });
       g.append(svg("rect", { x: frame.x, y: frame.y, width: frame.w, height: frame.h, rx: 16 }),
         svg("text", { x: frame.x + PADX, y: frame.y + 22, class: "g-frame-title" }, frenchName(frame.id)),
-        svg("text", { x: frame.x + frame.w - 10, y: frame.y + 22, class: "g-badge", "text-anchor": "end" }, ""));
+        svg("text", { x: frame.x + frame.w / 2, y: frame.y + frame.h - 5, class: "g-badge", "text-anchor": "middle" }, ""));
       g.addEventListener("click", () => this.pick(frame.id));
       g.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); this.pick(frame.id); } });
       frameLayer.append(g);
@@ -191,9 +191,9 @@ export class GraphView {
       const g = svg("g", { class: "g-node", tabindex: 0, role: "button", transform: `translate(${box.x} ${box.y})`, "aria-label": `${frenchName(box.id)} : voir l’état de l’agent` });
       const title = svg("title", {}, frenchHint(box.id));
       g.append(title, svg("rect", { width: box.w, height: box.h, rx: 12 }),
-        svg("text", { x: 14, y: 22, class: "g-name" }, frenchName(box.id)),
-        svg("text", { x: 14, y: 40, class: "g-tech" }, box.id.split(":").pop()),
-        svg("text", { x: box.w - 12, y: 40, class: "g-time", "text-anchor": "end" }, ""),
+        svg("text", { x: 14, y: 23, class: "g-name" }, frenchName(box.id)),
+        svg("text", { x: 14, y: 39, class: "g-tech" }, box.id.split(":").pop()),
+        svg("text", { x: 14, y: 57, class: "g-time" }, ""),
         svg("g", { class: "g-count" }, undefined));
       const count = g.lastChild;
       count.append(svg("circle", { cx: box.w - 6, cy: 4, r: 11 }), svg("text", { x: box.w - 6, y: 8, "text-anchor": "middle" }, ""));
@@ -249,7 +249,7 @@ export class GraphView {
       const running = parent.some((n) => n.t1 == null);
       const passes = inner.filter((n) => n.name === "prendre_commande_suivante").length;
       g.setAttribute("class", `g-frame ${running ? "actif" : inner.length ? "fait" : ""}${this.selectedId() === id ? " choisi" : ""}`);
-      text(g.querySelector(".g-badge"), passes ? `${passes} commande${passes > 1 ? "s" : ""} contrôlée${passes > 1 ? "s" : ""}` : "");
+      text(g.querySelector(".g-badge"), passes ? `${passes} passage${passes > 1 ? "s" : ""}` : "");
     }
     const order = nodes.filter((n) => !(n.path.length === 0 && this.layout.frames.has(n.name))).map((n) => this.idOf(n));
     const taken = new Set();

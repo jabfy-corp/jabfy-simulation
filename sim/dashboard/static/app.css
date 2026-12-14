@@ -183,7 +183,7 @@ body[data-mode="graph"] .tab-panel.graph-panel { max-height: none; min-height: 0
 .graph-status[data-mode="echec"] { color: #a85a3e; }
 .graph-status[data-mode="echec"]::before { background: #a85a3e; }
 @keyframes halo { 0%, 100% { box-shadow: 0 0 0 0 rgba(201,162,39,.5); } 50% { box-shadow: 0 0 0 6px rgba(201,162,39,0); } }
-.graph-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; flex: 1; min-height: 0; }
+.graph-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; flex: 1; min-height: 0; }
 .graph-canvas { position: relative; border: 1px solid var(--line); border-radius: 12px; background: #f7f8f0; background-image: radial-gradient(#dfe4d3 1px, transparent 1px); background-size: 18px 18px; min-height: 0; display: flex; flex-direction: column; }
 .graph-canvas svg { flex: 1; width: 100%; min-height: 0; }
 .graph-legend { margin: 0; padding: 6px 12px 8px; font-size: 10px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
@@ -212,8 +212,8 @@ body[data-mode="graph"] .tab-panel.graph-panel { max-height: none; min-height: 0
 .g-node { cursor: pointer; outline: none; }
 .g-node rect { fill: var(--paper); stroke: var(--line); stroke-width: 1.4; transition: fill .3s, stroke .3s; filter: drop-shadow(0 1px 2px rgba(41,59,48,.08)); }
 .g-node:hover rect, .g-node:focus-visible rect { stroke: var(--green); }
-.g-name { font-size: 12px; font-weight: 650; fill: #293b30; }
-.g-tech { font-size: 9px; fill: var(--muted); font-family: ui-monospace, monospace; }
+.g-name { font-size: 13px; font-weight: 650; fill: #293b30; }
+.g-tech { font-size: 10px; fill: var(--muted); font-family: ui-monospace, monospace; }
 .g-time { font-size: 10px; fill: var(--green); font-variant-numeric: tabular-nums; font-weight: 600; }
 .g-count circle { fill: var(--green); }
 .g-count text { fill: #fffef5; font-size: 10px; font-weight: 700; }
