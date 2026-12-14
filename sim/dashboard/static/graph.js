@@ -5,7 +5,15 @@ import { frenchName, frenchHint } from "./labels.js";
 import { kindOf, KINDS, VIEWS, headline, renderStep, seconds as secs } from "./state-view.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const NW = 160, NH = 64, ROW = 20, PADX = 12, SIDE = 76, TITLE = 34, COLGAP = 28, MARGIN = 14, TOPLANE = 30, BOTLANE = 70, SAT = 40;
+const NW = 140, NH = 60, ROW = 16, PADX = 10, SIDE = 50, TITLE = 36, COLGAP = 22, MARGIN = 12, TOPLANE = 26, BOTLANE = 40, SAT = 34, STACK = 24;
+const wrap = (words, max) => {
+  const lines = [];
+  for (const word of words.split(" ")) {
+    if (lines.length && `${lines.at(-1)} ${word}`.length <= max) lines[lines.length - 1] += ` ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+};
 const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 const svg = (tag, attrs = {}, content) => {
   const node = document.createElementNS(NS, tag);
@@ -62,7 +70,23 @@ export function computeLayout(structure) {
     const a = outerOf(e.source), b = outerOf(e.target);
     if (a !== b) outerEdges.push([a, b]);
   }
-  const outerLevel = layers(outerIds, outerEdges);
+  const succ = (id) => [...new Set(outerEdges.filter(([a]) => a === id).map(([, b]) => b))];
+  const pred = (id) => [...new Set(outerEdges.filter(([, b]) => b === id).map(([a]) => a))];
+  const stack = new Map(), stacked = new Set();
+  for (const host of outerIds) {
+    for (const first of succ(host)) {
+      if (innerOnly(first) || stacked.has(first) || pred(first).length !== 1) continue;
+      const chain = [first];
+      for (let cur = first; succ(cur).length === 1 && pred(succ(cur)[0]).length === 1 && !innerOnly(succ(cur)[0]); ) { cur = succ(cur)[0]; chain.push(cur); }
+      const end = succ(chain[chain.length - 1]);
+      if (end.some((t) => !chain.includes(t) && succ(host).includes(t))) {
+        stack.set(host, (stack.get(host) || []).concat(chain));
+        for (const id of chain) stacked.add(id);
+      }
+    }
+  }
+  const mainIds = outerIds.filter((id) => !stacked.has(id));
+  const outerLevel = layers(mainIds, outerEdges.filter(([a, b]) => !stacked.has(a) && !stacked.has(b)));
   const satellite = new Map();
   for (const [a, b] of outerEdges) {
     if (!innerOnly(a) && !innerOnly(b) && outerEdges.some(([x, y]) => x === b && y === a) && outerLevel.get(b) > outerLevel.get(a)) {
@@ -79,13 +103,13 @@ export function computeLayout(structure) {
   }
   const columns = new Map();
   for (const id of outerIds) {
-    if (satellite.has(id)) continue;
+    if (satellite.has(id) || stacked.has(id)) continue;
     const col = outerLevel.get(id);
     if (!columns.has(col)) columns.set(col, []);
     columns.get(col).push(id);
   }
   const heightOf = (id) => {
-    if (!innerLayout[id]) return NH;
+    if (!innerLayout[id]) return NH + (stack.get(id) || []).length * (NH + STACK);
     const rows = Math.max(...innerLayout[id].level.values()) + 1;
     return TITLE + rows * NH + (rows - 1) * ROW + 16;
   };
@@ -105,7 +129,10 @@ export function computeLayout(structure) {
           const row = innerLayout[id].level.get(inner);
           boxes.set(inner, { id: inner, x: frame.x + PADX, y: y + TITLE + row * (NH + ROW), w: NW, h: NH, col, row });
         }
-      } else boxes.set(id, { id, x: colX[col], y, w: NW, h: NH, col, row: 0 });
+      } else {
+        boxes.set(id, { id, x: colX[col], y, w: NW, h: NH, col, row: 0 });
+        (stack.get(id) || []).forEach((sid, i) => boxes.set(sid, { id: sid, x: colX[col], y: y + (i + 1) * (NH + STACK), w: NW, h: NH, col, row: 0, stackRow: i + 1 }));
+      }
       y += heightOf(id) + 30;
     }
   }
@@ -153,8 +180,8 @@ function route(a, b, layout) {
     return { d: rounded([[x1, a.y + a.h], [x1, lane], [cx(b) + 20, lane], [cx(b) + 20, b.y + b.h]]) };
   }
   if (b.col - a.col > 1) {
-    if (a.hasSatellite) {
-      const lane = layout.height - 16;
+    if (a.hasSatellite || a.stackRow) {
+      const lane = layout.height - 14;
       return { d: rounded([[cx(a) - 20, a.y + a.h], [cx(a) - 20, lane], [cx(b), lane], [cx(b), b.y + b.h]]) };
     }
     return { d: rounded([[cx(a), a.y], [cx(a), 14], [cx(b), 14], [cx(b), b.y]]) };
@@ -178,6 +205,8 @@ export class GraphView {
     live.listeners.push(() => this.update());
     document.addEventListener("keydown", (event) => this.keyboard(event));
     $("graph-form").addEventListener("submit", (event) => { event.preventDefault(); this.onSend($("graph-model").value, $("graph-prompt").value); });
+    this.wireCanvas();
+    this.renderDetail();
     setInterval(() => { if (this.live.nodes.some((n) => n.t1 == null) && !this.live.final) this.tick(); }, 250);
   }
 
@@ -197,7 +226,9 @@ export class GraphView {
     const layout = this.layout = computeLayout(this.structure);
     const root = $("graph-svg");
     root.replaceChildren();
-    root.setAttribute("viewBox", `0 0 ${layout.width} ${layout.height}`);
+    this.content = { w: layout.width, h: layout.height };
+    this.touched = false;
+    this.fit();
     const defs = svg("defs");
     for (const [name, color] of [["flèche", "#9aa88f"], ["flèche-prise", "#2a6546"]]) {
       const marker = svg("marker", { id: name, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse" });
@@ -210,9 +241,9 @@ export class GraphView {
     for (const frame of layout.frames.values()) {
       const g = svg("g", { class: "g-frame", tabindex: 0, role: "button", "aria-label": `${frenchName(frame.id)} : voir les détails` });
       g.append(svg("rect", { x: frame.x, y: frame.y, width: frame.w, height: frame.h, rx: 16 }),
-        svg("text", { x: frame.x + PADX, y: frame.y + 22, class: "g-frame-title" }, frenchName(frame.id)),
-        svg("g", { class: "g-pill g-badge", transform: `translate(${frame.x + frame.w - PADX} ${frame.y + 13})` }, undefined));
-      g.lastChild.append(svg("rect", { height: 18, rx: 9, y: 0 }), svg("text", { "text-anchor": "middle", y: 13 }, ""));
+        svg("text", { x: frame.x + PADX, y: frame.y + 26, class: "g-frame-title" }, frenchName(frame.id)),
+        svg("g", { class: "g-pill g-badge", transform: `translate(${frame.x + frame.w - PADX} ${frame.y - 10})` }, undefined));
+      g.lastChild.append(svg("rect", { height: 20, rx: 10, y: 0 }), svg("text", { "text-anchor": "middle", y: 14.5 }, ""));
       g.addEventListener("click", () => this.pick(frame.id));
       g.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); this.pick(frame.id); } });
       frameLayer.append(g);
@@ -228,7 +259,7 @@ export class GraphView {
       let label = null;
       if (shape.loop) {
         label = svg("g", { class: "g-pill g-loop", transform: `translate(${shape.loop.x} ${shape.loop.y})` });
-        label.append(svg("rect", { x: -17, y: -9, width: 34, height: 18, rx: 9 }), svg("text", { "text-anchor": "middle", y: 4 }, "↻"));
+        label.append(svg("rect", { x: -20, y: -10, width: 40, height: 20, rx: 10 }), svg("text", { "text-anchor": "middle", y: 4.5 }, "↻"));
         edgeLayer.append(label);
       }
       this.edgeEls.push({ edge, path, label });
@@ -236,18 +267,68 @@ export class GraphView {
     for (const box of layout.boxes.values()) {
       const g = svg("g", { class: "g-node", tabindex: 0, role: "button", transform: `translate(${box.x} ${box.y})`, "aria-label": `${frenchName(box.id)} : voir l’état de l’agent` });
       const title = svg("title", {}, frenchHint(box.id));
-      g.append(title, svg("rect", { width: box.w, height: box.h, rx: 12 }),
-        svg("text", { x: 14, y: 23, class: "g-name" }, frenchName(box.id)),
-        svg("text", { x: 14, y: 39, class: "g-tech" }, box.id.split(":").pop()),
-        svg("text", { x: 14, y: 57, class: "g-time" }, ""),
-        svg("g", { class: "g-count" }, undefined));
+      const lines = wrap(frenchName(box.id), 15);
+      g.append(title, svg("rect", { width: box.w, height: box.h, rx: 12 }));
+      lines.forEach((line, i) => g.append(svg("text", { x: 10, y: 19 + i * 16, class: "g-name" }, line)));
+      g.append(svg("text", { x: 10, y: box.h - 8, class: "g-time" }, ""), svg("g", { class: "g-count" }, undefined));
       const count = g.lastChild;
-      count.append(svg("circle", { cx: box.w - 6, cy: 4, r: 11 }), svg("text", { x: box.w - 6, y: 8, "text-anchor": "middle" }, ""));
+      count.append(svg("circle", { cx: box.w - 4, cy: 2, r: 12 }), svg("text", { x: box.w - 4, y: 6.5, "text-anchor": "middle" }, ""));
       g.addEventListener("click", () => this.pick(box.id));
       g.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); this.pick(box.id); } });
       nodeLayer.append(g);
       this.nodeEls.set(box.id, { g, time: g.querySelector(".g-time"), count, countText: count.querySelector("text") });
     }
+  }
+
+  /** Fit the whole graph in its frame (small margin); mouse wheel zooms, dragging pans, « Ajuster » comes back. */
+  fit() {
+    const root = $("graph-svg"), box = root.getBoundingClientRect();
+    if (!this.content || !box.width || !box.height) return;
+    const scale = Math.min(box.width / this.content.w, box.height / this.content.h, 1.4);
+    const w = box.width / scale, h = box.height / scale;
+    this.vb = { x: (this.content.w - w) / 2, y: (this.content.h - h) / 2, w, h };
+    this.touched = false;
+    this.applyView();
+  }
+
+  applyView() { $("graph-svg").setAttribute("viewBox", `${this.vb.x} ${this.vb.y} ${this.vb.w} ${this.vb.h}`); }
+
+  zoom(factor, px = 0.5, py = 0.5) {
+    if (!this.vb) return;
+    const w = Math.max(this.content.w / 10, Math.min(this.content.w * 2, this.vb.w * factor)), f = w / this.vb.w;
+    const h = this.vb.h * f;
+    this.vb = { x: this.vb.x + px * (this.vb.w - w), y: this.vb.y + py * (this.vb.h - h), w, h };
+    this.touched = true;
+    this.applyView();
+  }
+
+  wireCanvas() {
+    const root = $("graph-svg");
+    new ResizeObserver(() => { if (!this.touched) this.fit(); }).observe(root);
+    $("graph-fit").addEventListener("click", () => this.fit());
+    $("graph-zoom-in").addEventListener("click", () => this.zoom(1 / 1.3));
+    $("graph-zoom-out").addEventListener("click", () => this.zoom(1.3));
+    root.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const box = root.getBoundingClientRect();
+      this.zoom(event.deltaY < 0 ? 1 / 1.15 : 1.15, (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+    }, { passive: false });
+    let drag = null;
+    root.addEventListener("pointerdown", (event) => { if (event.button === 0 && this.vb) drag = { x: event.clientX, y: event.clientY, moved: false, id: event.pointerId }; });
+    root.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      if (!drag.moved) { drag.moved = true; root.setPointerCapture(drag.id); root.classList.add("panning"); }
+      const box = root.getBoundingClientRect();
+      this.vb.x -= dx * this.vb.w / box.width; this.vb.y -= dy * this.vb.h / box.height;
+      drag.x = event.clientX; drag.y = event.clientY;
+      this.touched = true;
+      this.applyView();
+    });
+    const end = () => { drag = null; root.classList.remove("panning"); };
+    root.addEventListener("pointerup", end);
+    root.addEventListener("pointercancel", end);
   }
 
   idOf(node) { return node.path.length ? `${node.path.join(":")}:${node.name}` : node.name; }
@@ -269,7 +350,7 @@ export class GraphView {
 
   update() {
     this.updateDevices();
-    if (!this.layout) return;
+    if (!this.layout) { this.renderDetail(); return; }
     const nodes = this.live.nodes;
     const seen = new Map();
     for (const node of nodes) {
@@ -299,7 +380,7 @@ export class GraphView {
       const words = passes ? `${passes} passage${passes > 1 ? "s" : ""}` : "";
       badge.style.display = words ? "" : "none";
       if (words) {
-        const width = words.length * 6.4 + 16;
+        const width = words.length * 8 + 16;
         badge.firstChild.setAttribute("width", width); badge.firstChild.setAttribute("x", -width);
         badge.lastChild.setAttribute("x", -width / 2);
         text(badge.lastChild, words);
@@ -400,12 +481,19 @@ export class GraphView {
     text($("timeline-total"), `${live.nodes.length} étape${live.nodes.length > 1 ? "s" : ""} · ${secs(span * 1000)}`);
     list.scrollTop = keep;
     const chosen = list.querySelector(".selected");
-    if (chosen) chosen.scrollIntoView({ block: "nearest" });
+    if (chosen) {
+      if (chosen.offsetTop < list.scrollTop) list.scrollTop = chosen.offsetTop;
+      else if (chosen.offsetTop + chosen.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = chosen.offsetTop + chosen.offsetHeight - list.clientHeight;
+    }
   }
 
   /** The single state panel: header of the chosen action, a four-way switch, then the uniform view. */
   renderDetail() {
-    const box = $("graph-detail"), live = this.live;
+    for (const id of ["graph-detail", "home-detail"]) this.renderDetailInto($(id));
+  }
+
+  renderDetailInto(box) {
+    const live = this.live;
     const node = live.nodes[live.selected];
     const body = box.querySelector(".step-body");
     const keep = body ? body.scrollTop : 0;
@@ -413,7 +501,7 @@ export class GraphView {
     const sameNode = box.dataset.node === String(live.selected) && box.dataset.view === this.view;
     box.replaceChildren();
     if (!node) {
-      box.append(el("p", "empty", "Choisissez une action dans la liste ou sur le graphe : vous verrez ce que l’agent savait, ce qu’il a reçu et ce qu’il a changé."));
+      box.append(el("p", "empty", box.id === "home-detail" ? "Envoyez une demande à l’agent : son état apparaîtra ici, action après action." : "Choisissez une action dans la liste ou sur le graphe : vous verrez ce que l’agent savait, ce qu’il a reçu et ce qu’il a changé."));
       return;
     }
     const id = this.idOf(node), kind = kindOf(node);

@@ -128,5 +128,11 @@ def create_app(runner: Any, *, home=None, store=None, runner_factory=None,
     def index():
         return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    class RevalidatedStatic(StaticFiles):
+        async def get_response(self, path, scope):
+            response = await super().get_response(path, scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
+
+    app.mount("/static", RevalidatedStatic(directory=STATIC), name="static")
     return app

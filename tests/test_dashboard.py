@@ -273,6 +273,7 @@ def test_dashboard_serves_its_local_assets(client):
         assert asset.status_code == 200
         assert content_type in asset.headers["content-type"]
         assert asset.text.strip()
+        assert asset.headers["cache-control"] == "no-cache"
 
 
 def test_ui_parser_defaults_and_overrides():

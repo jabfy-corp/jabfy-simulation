@@ -21,6 +21,7 @@
       <div class="workspace-heading"><div><p class="eyebrow">Un espace pour expérimenter</p><h1 id="home-title">Votre maison simulée</h1></div><p id="save-status" class="save-status" role="status">Chargement de la maison…</p></div>
       <div id="notice" class="notice" role="status" hidden></div>
       <div class="workspace">
+        <div class="scene-col">
         <section class="scene-panel" aria-label="Vue 3D de la maison">
           <div class="scene-toolbar"><div class="segmented" aria-label="Mode de navigation"><button id="orbit-mode" class="active" aria-pressed="true">Vue d’ensemble</button><button id="visit-mode" aria-pressed="false">Visiter</button></div><button id="fit-view" class="quiet-button">Recentrer</button></div>
           <div id="scene" class="scene"><p class="scene-loading" id="scene-loading">Construction de la maison…</p></div>
@@ -29,6 +30,8 @@
           <div id="walk-pad" class="walk-pad" aria-label="Déplacement en visite" hidden><button data-walk="forward" aria-label="Avancer">↑</button><div><button data-walk="left" aria-label="Aller à gauche">←</button><button data-walk="back" aria-label="Reculer">↓</button><button data-walk="right" aria-label="Aller à droite">→</button></div></div>
           <div class="scene-empty" id="scene-empty" hidden><h2>Votre première pièce</h2><p>Ajoutez une pièce dans le panneau Maison, puis placez-y vos appareils.</p></div>
         </section>
+        <section class="home-state" aria-label="État de l’agent"><div id="home-detail" class="step-panel"></div></section>
+        </div>
         <aside class="inspector" aria-label="Édition et contrôle">
           <div class="tabs" role="tablist" aria-label="Panneaux"><button id="tab-home" role="tab" aria-selected="true" aria-controls="panel-home" data-tab="home">Maison</button><button id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" data-tab="device" tabindex="-1">Appareil</button><button id="tab-ai" role="tab" aria-selected="false" aria-controls="panel-ai" data-tab="ai" tabindex="-1">IA</button><button id="tab-graph" role="tab" aria-selected="false" aria-controls="panel-graph" data-tab="graph" tabindex="-1">Graphe</button></div>
           <section id="panel-home" class="tab-panel" role="tabpanel" aria-labelledby="tab-home">
@@ -67,6 +70,7 @@
             <div class="graph-bar"><p id="graph-status" class="graph-status" data-mode="repos" role="status">Chargement du graphe…</p><p id="graph-summary" class="graph-summary" role="status" hidden></p><p id="graph-feedback" class="feedback" role="status"></p></div>
             <div class="graph-body">
               <div class="graph-canvas"><svg id="graph-svg" role="img" aria-label="Graphe de l’agent : les étapes par lesquelles passe une demande" preserveAspectRatio="xMidYMid meet"></svg>
+                <div class="graph-tools" role="group" aria-label="Zoom du graphe"><button id="graph-zoom-in" type="button" aria-label="Agrandir" title="Agrandir (molette)">+</button><button id="graph-zoom-out" type="button" aria-label="Réduire" title="Réduire (molette)">−</button><button id="graph-fit" type="button" title="Tout voir dans le cadre">Ajuster</button></div>
                 <p class="graph-legend"><span class="k-plein"></span>enchaînement <span class="k-cond"></span>choix de l’agent <span class="k-pris"></span>chemin parcouru</p></div>
               <div class="graph-side">
                 <div class="timeline-head"><h3>Actions de l’agent</h3><span id="timeline-total" class="muted tiny"></span></div>
