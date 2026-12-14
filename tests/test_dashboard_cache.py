@@ -106,7 +106,10 @@ def test_page_ignores_stale_unversioned_modules_in_a_browser(live_url):
     stale_body = 'import { nothing } from "./ui.js"; throw new Error("stale module executed");'
     stale_hits = []
     with sync_api.sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=executable)
+        try:
+            browser = playwright.chromium.launch(executable_path=executable)
+        except sync_api.Error as error:
+            pytest.skip(f"no usable chromium (set JABFY_CHROMIUM): {str(error)[:80]}")
         page = browser.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -128,3 +131,9 @@ def test_page_ignores_stale_unversioned_modules_in_a_browser(live_url):
     assert stale_hits == [], "a module was requested without its version"
     assert errors == []
     assert banner == 0, shown
+
+
+def test_import_map_keeps_the_plain_module_keys():
+    mapping = import_map(versioned_index())
+    assert mapping["/static/app.js"].startswith("/static/app.js?v=")
+    assert all("?" not in key for key in mapping)

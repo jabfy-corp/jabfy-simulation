@@ -41,10 +41,9 @@ def versioned_index(root: Path = STATIC) -> str:
                for pattern in ("*.js", "vendor/*.js") for p in sorted(root.glob(pattern))}
     imports["three"] = imports["/static/vendor/three.module.js"]
     importmap = json.dumps({"imports": imports}, separators=(",", ":"))
-    html = html.replace('{"imports":{"three":"/static/vendor/three.module.js"}}', importmap)
     for asset in ("app.css", "app.js"):
         html = html.replace(f'"/static/{asset}"', f'"/static/{asset}?v={version}"')
-    return html
+    return html.replace('{"imports":{"three":"/static/vendor/three.module.js"}}', importmap)
 
 
 class InputModel(BaseModel):
