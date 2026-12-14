@@ -13,6 +13,7 @@ from sim.home.models import Automation, Home, HouseDevice, LIGHT_TYPES, Room
 _COLORS = ("#dce9e2", "#f2e4d2", "#e1e6ef", "#ece0ed", "#e5e9d3")
 _INITIAL = {
     "door_lock": {"locked": True},
+    "smart_plug": {"state": True},
     "temperature_sensor": {"temperature": 20.5, "humidity": 48.0, "seed": 42},
     "thermostat": {"setpoint": 21.0, "current_temperature": 19.5},
 }
@@ -20,7 +21,8 @@ _DEVICE_NAMES = {
     "salon_lamp": "Lampe du salon", "kitchen_light": "Éclairage cuisine",
     "salon_motion": "Mouvement salon", "front_door": "Porte d’entrée",
     "smoke_detector": "Détecteur de fumée", "salon_temp": "Température salon",
-    "salon_thermostat": "Thermostat salon",
+    "salon_thermostat": "Thermostat salon", "salon_rgb": "Ampoule couleur du salon",
+    "salon_prise": "Prise du salon",
 }
 
 
@@ -38,6 +40,8 @@ def default_home() -> Home:
                         room_id=room, x=x, z=z)
             for device_id, kind, room, x, z in [
                 ("salon_lamp", "dimmer_light", "salon", 3, 2.5),
+                ("salon_rgb", "rgb_bulb", "salon", 4.5, 1),
+                ("salon_prise", "smart_plug", "salon", 2, 4),
                 ("kitchen_light", "on_off_light", "cuisine", 2, 2),
                 ("salon_motion", "motion_sensor", "salon", 1, 4),
                 ("front_door", "door_lock", "entree", 5, 1),
