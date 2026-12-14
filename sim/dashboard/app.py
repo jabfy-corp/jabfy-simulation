@@ -103,6 +103,10 @@ def create_app(runner: Any, *, home=None, store=None, runner_factory=None,
     def models():
         return core.request("/models")
 
+    @app.get("/api/ai/graph")
+    def agent_graph():
+        return core.request("/agent/graph")
+
     @app.post("/api/ai/propose", dependencies=[Depends(same_origin)])
     def propose(body: ProposalInput):
         return core.request("/simulation/propose", body.model_dump())

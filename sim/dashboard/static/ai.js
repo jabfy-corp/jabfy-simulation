@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { $, el, text, options, feedback } from "./ui.js";
 import { AgentLive } from "./agent-live.js";
+import { AGENT_MODELS, explainError } from "./labels.js";
 
 const TERMINAL = new Set(["completed", "failed", "rejected", "no_action"]);
 const STEP_LABELS = { pending: "en attente", requested: "demandée", approved: "approuvée", rejected: "refusée", executed: "exécutée", failed: "échec" };
@@ -17,6 +18,7 @@ export class AIInspector {
     this.runId = null;
     this.modelsAvailable = false;
     this.live = new AgentLive($("agent-live"));
+    this.graph = null;
     $("refresh-ai").addEventListener("click", () => this.refresh());
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
   }
@@ -36,14 +38,19 @@ export class AIInspector {
       const items = Array.isArray(data) ? data : data.models || [];
       const modelOptions = items.map((model) => typeof model === "string" ? { value: model, label: model } : { value: model.id || model.name, label: model.name || model.id });
       this.modelsAvailable = data.available !== false && modelOptions.length > 0;
-      options($("ai-model"), modelOptions.length ? modelOptions : [{ value: "", label: "Aucun modèle disponible" }]);
+      const known = modelOptions.filter((model) => AGENT_MODELS.includes(model.value));
+      const chosen = known.length ? known : this.modelsAvailable ? [{ value: "qwen4", label: "qwen4" }] : [];
+      const list = chosen.length ? chosen : [{ value: "", label: "Aucun modèle disponible" }];
+      options($("ai-model"), list, chosen.some((m) => m.value === "qwen4") ? "qwen4" : undefined);
+      this.graph?.setModels(list, $("ai-model").value);
       const unavailableReason = data.available === false && /ollama/i.test(String(data.reason || ""))
         ? "Ollama est indisponible. Démarrez Ollama avec un modèle local, puis actualisez."
         : data.reason || "Aucun modèle local disponible. Démarrez Ollama et installez un modèle pour utiliser l’IA.";
-      text($("ai-status"), this.modelsAvailable ? `${modelOptions.length} modèle${modelOptions.length > 1 ? "s" : ""} disponible${modelOptions.length > 1 ? "s" : ""}.` : unavailableReason);
+      text($("ai-status"), this.modelsAvailable ? `Prêt avec qwen4, le modèle de l’agent.` : unavailableReason);
     } else {
       this.modelsAvailable = false;
       options($("ai-model"), [{ value: "", label: "IA indisponible" }]);
+      this.graph?.setModels([{ value: "", label: "IA indisponible" }]);
       text($("ai-status"), `IA indisponible : ${models.reason.message}`);
     }
     this.loading = false; this.loaded = true;
@@ -53,16 +60,23 @@ export class AIInspector {
 
   update(revision) {
     if (revision !== undefined) this.revision = revision;
-    $("ask-ai").disabled = !this.modelsAvailable || this.busy || this.getDirty();
-    if (this.getDirty()) feedback("ai-feedback", "Enregistrez la maison avant d’envoyer une consigne.");
+    const blocked = !this.modelsAvailable || this.busy || this.getDirty();
+    $("ask-ai").disabled = blocked;
+    this.graph?.setBusy(blocked, this.getDirty() ? "Enregistrez la maison avant d’envoyer une demande." : "");
+    if (this.getDirty()) this.say("Enregistrez la maison avant d’envoyer une consigne.");
   }
 
-  async send() {
-    if (this.busy || this.getDirty() || !$("ai-form").reportValidity()) return;
-    this.busy = true; $("ai-proposal").hidden = true;
-    this.update(); feedback("ai-feedback", "Consigne envoyée à Jabfy Core…");
+  say(message, error = false) {
+    feedback("ai-feedback", message, error);
+    feedback("graph-feedback", message, error);
+  }
+
+  async send(model = $("ai-model").value, prompt = $("ai-prompt").value) {
+    if (this.busy || this.getDirty() || !model || !prompt.trim()) return;
+    this.busy = true;
+    this.update(); this.say("Demande envoyée à l’agent…");
     try {
-      const { prompt_id: id } = await this.live.start($("ai-model").value, $("ai-prompt").value);
+      const { prompt_id: id } = await this.live.start(model, prompt);
       this.runId = id;
       let run = await api.run(id);
       while (this.runId === id && !TERMINAL.has(run.status)) {
@@ -71,19 +85,18 @@ export class AIInspector {
         run = await api.run(id);
       }
       this.render(run);
-      if (run.status === "completed") feedback("ai-feedback", `${run.steps.length} action${run.steps.length > 1 ? "s" : ""} exécutée${run.steps.length > 1 ? "s" : ""}.`);
-      else if (run.status === "no_action") feedback("ai-feedback", "Jabfy Core n’a lancé aucune action.");
-      else feedback("ai-feedback", `Arrêt : ${run.error || "la séquence n’a pas abouti."}`, true);
-    } catch (error) { feedback("ai-feedback", error.message, true); }
+      if (run.status === "completed") this.say(`${run.steps.length} action${run.steps.length > 1 ? "s" : ""} exécutée${run.steps.length > 1 ? "s" : ""} dans la maison.`);
+      else if (run.status === "no_action") this.say("L’agent n’a lancé aucune action : il a répondu sans toucher à la maison.");
+      else this.say(explainError(run.error, model), true);
+    } catch (error) { this.say(explainError(error.message, model), true); }
     finally { this.busy = false; this.update(); this.onAction?.(); }
   }
 
   render(run) {
     if (run.status === "queued" || run.status === "planning") {
-      feedback("ai-feedback", "Jabfy Core analyse la maison…");
+      this.say("L’agent analyse la maison…");
       return;
     }
-    text($("ai-explanation"), run.explanation || "");
     $("ai-commands").replaceChildren();
     for (const step of run.steps) {
       const device = this.getHome()?.devices.find((d) => d.id === step.device_id);
@@ -92,7 +105,6 @@ export class AIInspector {
       const reason = step.reason && step.status !== "executed" ? ` (${step.reason})` : "";
       $("ai-commands").append(el("li", "", `${delay}${device?.name || step.device_id} : ${step.action}${params} — ${STEP_LABELS[step.status] || step.status}${reason}`));
     }
-    $("ai-proposal").hidden = false;
-    if (run.status === "running") feedback("ai-feedback", "Exécution en cours…");
+    if (run.status === "running") this.say("Exécution des commandes en cours…");
   }
 }

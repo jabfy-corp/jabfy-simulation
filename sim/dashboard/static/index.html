@@ -30,7 +30,7 @@
           <div class="scene-empty" id="scene-empty" hidden><h2>Votre première pièce</h2><p>Ajoutez une pièce dans le panneau Maison, puis placez-y vos appareils.</p></div>
         </section>
         <aside class="inspector" aria-label="Édition et contrôle">
-          <div class="tabs" role="tablist" aria-label="Panneaux"><button id="tab-home" role="tab" aria-selected="true" aria-controls="panel-home" data-tab="home">Maison</button><button id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" data-tab="device" tabindex="-1">Appareil</button><button id="tab-ai" role="tab" aria-selected="false" aria-controls="panel-ai" data-tab="ai" tabindex="-1">IA</button></div>
+          <div class="tabs" role="tablist" aria-label="Panneaux"><button id="tab-home" role="tab" aria-selected="true" aria-controls="panel-home" data-tab="home">Maison</button><button id="tab-device" role="tab" aria-selected="false" aria-controls="panel-device" data-tab="device" tabindex="-1">Appareil</button><button id="tab-ai" role="tab" aria-selected="false" aria-controls="panel-ai" data-tab="ai" tabindex="-1">IA</button><button id="tab-graph" role="tab" aria-selected="false" aria-controls="panel-graph" data-tab="graph" tabindex="-1">Graphe</button></div>
           <section id="panel-home" class="tab-panel" role="tabpanel" aria-labelledby="tab-home">
             <div class="panel-heading"><h2>Composer la maison</h2><span class="tag">1 niveau</span></div>
             <p class="muted small">Modifiez le plan, puis enregistrez pour appliquer la configuration à la simulation.</p>
@@ -59,7 +59,7 @@
             <p class="muted small">L’IA reçoit l’inventaire de la maison, les états et les commandes disponibles. Jabfy Core exécute ses actions après vérification par le bus.</p>
             <div class="subheading"><h3>Connexion à Jabfy Core</h3><button id="refresh-ai" class="small-button">Actualiser</button></div><p id="ai-status" class="muted small" role="status">Ouvrez ce panneau pour vérifier les modèles disponibles.</p>
             <form id="ai-form" class="stack"><label class="field">Modèle<select id="ai-model" required><option value="">Aucun modèle chargé</option></select></label><label class="field">Que souhaitez-vous ?<textarea id="ai-prompt" rows="4" maxlength="4000" placeholder="Allume les lampes du salon." required></textarea></label><button id="ask-ai" type="submit" class="primary" disabled>Envoyer à Jabfy Core</button></form>
-            <div id="ai-proposal" class="proposal" hidden><h3>Raisonnement de Jabfy Core</h3><p id="ai-explanation" class="small"></p><ol id="ai-commands"></ol></div><p id="ai-feedback" class="feedback" role="status"></p>
+            <p id="ai-feedback" class="feedback" role="status"></p>
             <details id="agent-live" class="agent-live" open hidden><summary>Ce que fait l’agent, étape par étape</summary>
               <div id="agent-frise" class="agent-frise"></div>
               <div id="agent-state" class="agent-state"></div>
@@ -68,9 +68,25 @@
               <details><summary>Plan</summary><pre id="agent-plan"></pre></details>
               <details open><summary>Commandes</summary><div id="agent-commands"></div></details>
               <details open><summary>Verdict du Guard</summary><div id="agent-guard"></div></details>
+              <details open><summary>Ce qui a été fait dans la maison</summary><ol id="ai-commands" class="agent-done"></ol></details>
               <details open><summary>Réponse</summary><p id="agent-answer" class="small"></p></details>
             </details>
             <details class="inventory-details"><summary>Inventaire transmis à l’IA</summary><p class="muted tiny">Données du simulateur et capacités réellement disponibles.</p><pre id="ai-context">Inventaire non chargé.</pre></details>
+          </section>
+          <section id="panel-graph" class="tab-panel graph-panel" role="tabpanel" aria-labelledby="tab-graph" hidden>
+            <div class="graph-top">
+              <form id="graph-form" class="graph-form"><label class="graph-model">Modèle<select id="graph-model"><option value="qwen4">qwen4</option></select></label><label class="graph-ask"><span class="sr">Votre demande</span><input id="graph-prompt" maxlength="4000" autocomplete="off" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></label><button id="graph-send" type="submit" class="primary" disabled>Envoyer à l’agent</button></form>
+              <div id="graph-devices" class="graph-devices" aria-label="État des lampes"></div>
+            </div>
+            <div class="graph-bar"><p id="graph-status" class="graph-status" data-mode="repos" role="status">Chargement du graphe…</p><p id="graph-feedback" class="feedback" role="status"></p></div>
+            <div class="graph-body">
+              <div class="graph-canvas"><svg id="graph-svg" role="img" aria-label="Graphe de l’agent : les étapes par lesquelles passe une demande" preserveAspectRatio="xMidYMid meet"></svg>
+                <p class="graph-legend"><span class="k-plein"></span>enchaînement <span class="k-cond"></span>choix de l’agent <span class="k-pris"></span>chemin parcouru · ×2 = étape repassée deux fois</p></div>
+              <div class="graph-side">
+                <h3>Déroulé</h3><ol id="graph-events" class="graph-events"></ol>
+                <h3>État de l’agent</h3><p id="graph-hint" class="muted tiny">Cliquez sur une étape du graphe ou du déroulé pour voir ce que l’agent savait à ce moment.</p><div id="graph-detail" class="agent-state"></div>
+              </div>
+            </div>
           </section>
         </aside>
       </div>

@@ -4,12 +4,14 @@ import { HouseScene } from "./scene.js";
 import { HouseEditor } from "./editor.js";
 import { DeviceControls, describeState } from "./controls.js";
 import { AIInspector } from "./ai.js";
+import { GraphView } from "./graph.js";
 import { $, el, text, clock, humanize } from "./ui.js";
 
 let scene;
 let editor;
 let controls;
 let ai;
+let graph;
 let state;
 let online = false;
 let saving = false;
@@ -36,7 +38,9 @@ function showTab(name, focus = false) {
     $("panel-" + tab.dataset.tab).hidden = !selected;
     if (selected && focus) tab.focus();
   }
+  document.body.dataset.mode = name === "graph" ? "graph" : "";
   if (name === "ai") ai?.open();
+  if (name === "graph") { ai?.open(); graph?.open(); }
 }
 
 for (const tab of document.querySelectorAll("[data-tab]")) {
@@ -44,10 +48,10 @@ for (const tab of document.querySelectorAll("[data-tab]")) {
   tab.addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const tabs = ["home", "device", "ai"];
+    const tabs = ["home", "device", "ai", "graph"];
     let index = tabs.indexOf(activeTab);
     if (event.key === "Home") index = 0;
-    else if (event.key === "End") index = 2;
+    else if (event.key === "End") index = tabs.length - 1;
     else index = (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
     showTab(tabs[index], true);
   });
@@ -224,6 +228,7 @@ async function poll() {
     }
     revision = state.home_revision;
     scene?.updateState(state.devices);
+    graph?.updateDevices();
     controls?.update(state, true);
     ai?.update(state.home_revision);
     renderEvents(state.events || []);
@@ -250,8 +255,11 @@ async function start() {
       onError: (message) => { userError = message; notice(message, true); },
     });
     ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon });
+    graph = new GraphView(ai.live, { getDevices: () => state?.devices, onSend: (model, prompt) => ai.send(model, prompt) });
+    ai.graph = graph;
     editor.load(home);
-    if (activeTab === "ai") ai.open();
+    if (activeTab === "ai" || activeTab === "graph") ai.open();
+    if (activeTab === "graph") graph.open();
     void poll();
   } catch (error) {
     notice(`Chargement impossible : ${error.message} Nouvelle tentative automatique…`, true);

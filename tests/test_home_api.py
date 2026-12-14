@@ -389,3 +389,16 @@ def test_core_client_stream_reports_core_down_before_streaming():
     with pytest.raises(HTTPException) as error:
         CoreClient("http://127.0.0.1:9").stream("/prompt/stream", {"model": "m", "prompt": "x"})
     assert error.value.status_code == 503
+
+
+def test_agent_graph_structure_is_relayed_from_core(house_api):
+    calls = []
+
+    def request(path, body=None):
+        calls.append((path, body))
+        return {"nodes": [{"id": "reflechir", "groupe": None}], "edges": []}
+
+    house_api.app.state.core_client.request = request
+    response = house_api.client.get("/api/ai/graph")
+    assert response.status_code == 200 and response.json()["nodes"][0]["id"] == "reflechir"
+    assert calls == [("/agent/graph", None)]

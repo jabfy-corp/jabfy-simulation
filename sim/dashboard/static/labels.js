@@ -1,0 +1,27 @@
+/** French names for the agent's graph nodes, so the graph reads without knowing the code. */
+export const LABELS = {
+  contexte: ["Lit la maison", "Charge les pièces et les appareils"],
+  reflechir: ["Réfléchit au plan", "Le modèle comprend la demande"],
+  trouver: ["Trouve les appareils", "Associe le plan aux appareils"],
+  agir: ["Prépare les commandes", "Écrit les commandes à envoyer"],
+  maison: ["Interroge la maison", "Lit l’état réel des appareils"],
+  repondre: ["Rédige la réponse", "Conclut et répond"],
+  guard: ["Vérification de sécurité", "Chaque commande est contrôlée avant d’agir"],
+  prendre_commande_suivante: ["Prend une commande", "Une à la fois"],
+  verifier_schema_et_capacites: ["Vérifie la commande", "Format et capacités de l’appareil"],
+  attendre_delai: ["Attend le délai", "Si la commande est différée"],
+  publier_et_lire_verdict: ["Lit le verdict", "Le Guard autorise ou refuse"],
+  renvoyer_verdicts: ["Rend les verdicts", "Retour vers l’agent"],
+};
+const bare = (id) => String(id).split(":").pop();
+export const frenchName = (id) => LABELS[bare(id)]?.[0] || bare(id).replaceAll("_", " ");
+export const frenchHint = (id) => LABELS[bare(id)]?.[1] || "";
+export const AGENT_MODELS = ["qwen4", "lfm3-omni"];
+export function explainError(raw, model) {
+  const message = String(raw || "");
+  if (/model backend is unavailable|401|jeton|unauthorized|not found|404/i.test(message)) {
+    return `Le modèle « ${model || "choisi"} » ne répond pas. Choisissez « qwen4 » dans la liste, puis renvoyez la demande.`;
+  }
+  if (/timeout|trop de temps/i.test(message)) return "Le modèle met trop de temps à répondre. Réessayez dans un instant ou choisissez « qwen4 ».";
+  return message || "La séquence n’a pas abouti.";
+}

@@ -1,5 +1,6 @@
 /** Live view of the agent graph: follows POST /api/ai/prompt/stream and draws nodes, state, plan, commands, Guard and answer. */
 import { el } from "./ui.js";
+import { frenchName } from "./labels.js";
 
 const pretty = (value) => JSON.stringify(value, null, 2);
 const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -15,6 +16,7 @@ export class AgentLive {
       answer: root.querySelector("#agent-answer"),
     };
     this.token = 0;
+    this.listeners = [];
     this.reset();
   }
 
@@ -23,6 +25,8 @@ export class AgentLive {
     this.selected = null; this.started = null; this.token += 1;
     this.render();
   }
+
+  select(index) { this.selected = index; this.render(); }
 
   async start(model, prompt) {
     this.reset();
@@ -85,7 +89,8 @@ export class AgentLive {
 
   render() {
     this.renderFrise();
-    this.renderState();
+    this.renderState(this.stateBox);
+    for (const listener of this.listeners) listener(this);
     const final = this.final || {};
     const state = this.last || {};
     const plan = final.plan ?? state.plan;
@@ -141,19 +146,19 @@ export class AgentLive {
       const state = node.error ? "error" : running ? "running" : "done";
       const chip = el("button", `agent-node ${state}${node.path.length ? " inner" : ""}${this.selected === index ? " selected" : ""}`, "");
       chip.type = "button";
-      chip.append(node.name, el("small", "", running ? "en cours…" : seconds(((node.t1 || now) - node.t0) * 1000)));
-      chip.addEventListener("click", () => { this.selected = index; this.render(); });
+      chip.append(frenchName(node.path.concat(node.name).join(":")), el("small", "", running ? "en cours…" : seconds(((node.t1 || now) - node.t0) * 1000)));
+      chip.addEventListener("click", () => this.select(index));
       this.frise.append(chip);
     });
   }
 
-  renderState() {
-    this.stateBox.replaceChildren();
+  renderState(box) {
+    box.replaceChildren();
     const node = this.nodes[this.selected];
-    if (!node) { this.stateBox.append(el("p", "muted tiny", "Cliquez sur une étape pour voir l’état de l’agent à ce moment.")); return; }
-    if (!node.after) { this.stateBox.append(el("p", "muted tiny", "Cette étape n’a pas encore rendu son état.")); return; }
+    if (!node) { box.append(el("p", "muted tiny", "Cliquez sur une étape pour voir l’état de l’agent à ce moment.")); return; }
+    if (!node.after) { box.append(el("p", "muted tiny", "Cette étape n’a pas encore rendu son état.")); return; }
     const before = node.before || {};
-    this.stateBox.append(el("p", "muted tiny", `Après « ${node.name} ». Champs modifiés (en vert) : ${node.fields.join(", ") || "aucun"}.`));
+    box.append(el("p", "muted tiny", `Après « ${frenchName(node.path.concat(node.name).join(":"))} ». Champs modifiés (en vert) : ${node.fields.join(", ") || "aucun"}.`));
     for (const key of Object.keys(node.after)) {
       const changed = node.fields.includes(key);
       const details = el("details", changed ? "changed" : "", "");
@@ -175,7 +180,7 @@ export class AgentLive {
           details.append(old);
         }
       }
-      this.stateBox.append(details);
+      box.append(details);
     }
   }
 }

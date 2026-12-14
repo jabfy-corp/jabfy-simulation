@@ -35,6 +35,7 @@ export const api = {
   event: (id, event) => request(`/api/devices/${encodeURIComponent(id)}/events`, { method: "POST", body: JSON.stringify({ event }) }),
   context: () => request("/api/ai/context"),
   models: () => request("/api/ai/models", { timeout: 15000 }),
+  graph: () => request("/api/ai/graph", { timeout: 8000 }),
   prompt: (model, prompt) => request("/api/ai/prompt", { method: "POST", body: JSON.stringify({ model, prompt }) }),
   run: (id) => request(`/api/ai/runs/${encodeURIComponent(id)}`, { timeout: 5000 }),
 };
