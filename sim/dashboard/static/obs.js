@@ -140,7 +140,7 @@ export class Observation {
     const sameNode = box.dataset.node === String(live.selected) && box.dataset.view === view;
     box.replaceChildren();
     if (!node) {
-      box.append(el("p", "empty", this.p === "home" ? "Envoyez une demande à l’agent : son état apparaîtra ici, action après action." : "Choisissez une action dans la liste ou sur le graphe : vous verrez ce que l’agent savait, ce qu’il a reçu et ce qu’il a changé."));
+      box.append(el("p", "empty", this.p === "home" ? "Envoyez une demande à l’agent : son état apparaîtra ici, action après action." : "Choisissez une étape dans le graphe ou la liste pour voir ce que l’agent savait et ce qu’il a changé."));
       return;
     }
     const id = this.idOf(node), kind = kindOf(node);

@@ -198,7 +198,12 @@ export class GraphView {
     this.nodeEls = new Map();
     this.edgeEls = [];
     this.frameEls = new Map();
-    live.listeners.push(() => this.update());
+    this.lastFinal = null;
+    live.listeners.push(() => {
+      this.update();
+      if (live.final && live.final !== this.lastFinal) this.fit();
+      this.lastFinal = live.final;
+    });
     this.wireCanvas();
     setInterval(() => { if (this.live.nodes.some((n) => n.t1 == null) && !this.live.final) this.tick(); }, 250);
   }
@@ -210,6 +215,7 @@ export class GraphView {
       this.structure = await api.graph();
       this.draw();
       this.update();
+      requestAnimationFrame(() => this.fit());
     } catch (error) {
       text($("graph-status"), `Le graphe n’a pas pu être chargé : ${error.message}`);
     } finally { this.loading = false; }

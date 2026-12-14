@@ -5,6 +5,7 @@ import { AgentLive } from "./agent-live.js";
 import { AGENT_MODELS, explainError } from "./labels.js";
 import { LEVELS, actionsOf } from "./fil.js";
 import { commandsLabel, verdictsOf } from "./tracking.js";
+import { restore, MODEL_KEY, writeValue } from "./persist.js";
 
 const TERMINAL = new Set(["completed", "failed", "rejected", "no_action"]);
 
@@ -24,6 +25,10 @@ export class AIInspector {
     this.live = new AgentLive();
     this.graph = null;
     this.turn = null;
+    this.stopped = false;
+    this.abort = null;
+    this.storage = null;
+    this.confirmTimer = null;
     options($("ai-level"), LEVELS);
     this.users = [];
     this.focus = null;
@@ -36,7 +41,51 @@ export class AIInspector {
     new ResizeObserver(() => this.keepView()).observe($("ai-thread"));
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
     $("ai-prompt").addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); this.send(); } });
-    $("new-conversation").addEventListener("click", () => this.newConversation());
+    $("ask-ai").addEventListener("click", (event) => { if (this.busy) { event.preventDefault(); this.stop(); } });
+    $("ai-model").addEventListener("change", () => { writeValue(this.storage, MODEL_KEY, $("ai-model").value); this.showModelStatus(); });
+    $("new-conversation").addEventListener("click", () => this.askReset());
+  }
+
+  /** First click asks to confirm, second click (within 4 s) resets the agent. */
+  askReset() {
+    const button = $("new-conversation");
+    if (this.busy) return;
+    if (button.dataset.confirm !== "oui") {
+      button.dataset.confirm = "oui";
+      button.textContent = "Confirmer la remise à zéro ?";
+      this.confirmTimer = setTimeout(() => this.cancelReset(), 4000);
+      return;
+    }
+    this.cancelReset();
+    this.newConversation();
+  }
+
+  cancelReset() {
+    const button = $("new-conversation");
+    clearTimeout(this.confirmTimer);
+    button.dataset.confirm = "";
+    button.textContent = "Réinitialiser l’agent";
+  }
+
+  /** Puts back the conversation saved before the refresh: bubbles, turns and the conversation id sent to Core. */
+  restoreSaved(data) {
+    if (!restore(this.live, data)) return false;
+    this.users = [];
+    this.live.turns.forEach((own, index) => {
+      this.turn = this.addTurn(own.ask, index + 1);
+      this.renderTurn();
+    });
+    this.shownSeen = this.live.shown;
+    this.focus = null;
+    this.keepView();
+    return true;
+  }
+
+  /** Cuts the stream of the running answer. Core is not told to stop: a command already sent may still run. */
+  stop() {
+    if (!this.busy || !this.abort) return;
+    this.stopped = true;
+    this.abort.abort();
   }
 
   /** The agent forgets the exchange: the next request starts a new conversation. */
@@ -48,7 +97,7 @@ export class AIInspector {
     this.live.reset();
     $("ai-thread").replaceChildren(this.emptyNote);
     $("ai-prompt").value = "";
-    this.say("Nouvelle conversation : l’agent ne tient plus compte des échanges précédents.");
+    this.say("Agent réinitialisé : il ne tient plus compte des échanges précédents.");
   }
 
   /** Brings the question of turn n (and its reply below) to the top of the thread. */
@@ -79,11 +128,13 @@ export class AIInspector {
       const known = modelOptions.filter((model) => AGENT_MODELS.includes(model.value));
       const chosen = known.length ? known : this.modelsAvailable ? [{ value: "qwen4", label: "qwen4" }] : [];
       const list = chosen.length ? chosen : [{ value: "", label: "Aucun modèle disponible" }];
-      options($("ai-model"), list, chosen.some((m) => m.value === "qwen4") ? "qwen4" : undefined);
+      const saved = this.storage?.getItem?.(MODEL_KEY);
+      const wanted = chosen.some((m) => m.value === saved) ? saved : chosen.some((m) => m.value === "qwen4") ? "qwen4" : undefined;
+      options($("ai-model"), list, wanted);
       const unavailableReason = data.available === false && /ollama/i.test(String(data.reason || ""))
         ? "Ollama est indisponible. Démarrez Ollama avec un modèle local."
         : data.reason || "Aucun modèle local disponible.";
-      text($("ai-status"), this.modelsAvailable ? "qwen4 · prêt" : unavailableReason);
+      if (this.modelsAvailable) this.showModelStatus(); else text($("ai-status"), unavailableReason);
     } else {
       this.modelsAvailable = false;
       options($("ai-model"), [{ value: "", label: "IA indisponible" }]);
@@ -93,10 +144,15 @@ export class AIInspector {
     this.update();
   }
 
+  showModelStatus() { if (this.modelsAvailable) text($("ai-status"), `${$("ai-model").value || "qwen4"} · prêt`); }
+
   update(revision) {
     if (revision !== undefined) this.revision = revision;
     const blocked = !this.modelsAvailable || this.busy || this.getDirty();
-    $("ask-ai").disabled = blocked;
+    $("ask-ai").disabled = this.busy ? false : blocked;
+    $("ask-ai").textContent = this.busy ? "Arrêter" : "Envoyer";
+    $("ask-ai").dataset.mode = this.busy ? "arret" : "envoi";
+    $("ai-model").disabled = this.busy;
     $("new-conversation").disabled = this.busy;
     if (this.getDirty()) this.say("Enregistrez la maison avant d’envoyer une consigne.");
   }
@@ -109,6 +165,8 @@ export class AIInspector {
   async send(model = $("ai-model").value, prompt = $("ai-prompt").value) {
     if (this.busy || this.getDirty() || !model || !prompt.trim()) return;
     this.busy = true;
+    this.stopped = false;
+    this.abort = new AbortController();
     this.focus = null;
     this.run = null;
     const level = $("ai-level").value;
@@ -116,7 +174,7 @@ export class AIInspector {
     this.turn = this.addTurn(prompt);
     $("ai-prompt").value = "";
     try {
-      const { prompt_id: id } = await this.live.start(model, prompt, level || undefined);
+      const { prompt_id: id } = await this.live.start(model, prompt, level || undefined, this.abort.signal);
       this.runId = id;
       let run = await api.run(id);
       while (this.runId === id && !TERMINAL.has(run.status) && !this.turn.done) {
@@ -127,10 +185,16 @@ export class AIInspector {
       this.render(run);
       if (run.status === "failed" || run.status === "rejected") this.say(explainError(run.error, model), true);
     } catch (error) {
-      this.say(explainError(error.message, model), true);
-      if (this.turn && !this.turn.done) { this.turn.done = true; this.turn.agent.dataset.mode = "echec"; this.turn.summary.textContent = "Sans réponse"; this.turn.reply.textContent = explainError(error.message, model); }
+      if (this.stopped) this.markStopped();
+      else this.say(explainError(error.message, model), true);
+      if (!this.stopped && this.turn && !this.turn.done) { this.turn.done = true; this.turn.agent.dataset.mode = "echec"; this.turn.summary.textContent = "Sans réponse"; this.turn.reply.textContent = explainError(error.message, model); }
     }
-    finally { this.busy = false; this.update(); this.onAction?.(); }
+    finally { this.busy = false; this.abort = null; this.update(); this.onAction?.(); }
+  }
+
+  markStopped() {
+    const own = this.live.turns[this.turn.number - 1];
+    if (own && !own.final) { own.stopped = true; own.streamEnded = true; this.live.notify(); }
   }
 
   render(run) {
@@ -139,7 +203,7 @@ export class AIInspector {
   }
 
   /** A new exchange: the user's bubble, then the agent's reply that fills in as the stream arrives. */
-  addTurn(prompt) {
+  addTurn(prompt, number = this.live.cur.ask === null ? 1 : this.live.turns.length + 1) {
     const thread = $("ai-thread");
     this.emptyNote.remove();
     const think = el("details", "ai-think");
@@ -152,7 +216,6 @@ export class AIInspector {
     const list = el("ul", "ai-steps");
     actions.append(actionsSummary, list);
     const reply = el("p", "ai-reply");
-    const number = this.live.cur.ask === null ? 1 : this.live.turns.length + 1;
     const pill = el("span", "cmd-pill");
     const dot = el("span", "cmd-dot");
     const pillText = el("span", "cmd-text");
@@ -178,6 +241,13 @@ export class AIInspector {
   renderTurn() {
     const turn = this.turn, live = this.live, own = live.turns[turn?.number - 1] || live.cur, final = own?.final;
     if (!turn || turn.done) return;
+    if (own.stopped && !final) {
+      turn.done = true; turn.agent.dataset.mode = "arret";
+      turn.summary.textContent = "Réponse arrêtée";
+      turn.reply.textContent = "Réponse arrêtée. Une commande déjà envoyée à la maison peut quand même s’exécuter.";
+      turn.think.hidden = !own.thought.trim();
+      return;
+    }
     if (own.streamEnded && !final) {
       turn.done = true; turn.agent.dataset.mode = "echec";
       turn.summary.textContent = "Sans réponse";
@@ -209,7 +279,8 @@ export class AIInspector {
       turn.reply.textContent = "";
     } else {
       const thinkSeconds = own.thoughtEnd != null ? Math.round((own.thoughtEnd - own.thoughtStart) / 1000) : 0;
-      const seconds = Math.max(1, Math.round((performance.now() - turn.started) / 1000));
+      own.took ??= Math.max(1, Math.round((performance.now() - turn.started) / 1000));
+      const seconds = own.took;
       turn.summary.textContent = thought && thinkSeconds >= 1 ? `Réfléchi ${thinkSeconds} s` : `Répondu en ${seconds} s`;
       turn.agent.dataset.mode = final.statut === "failed" ? "echec" : "fini";
       turn.reply.textContent = final.message_final || final.erreur || "—";

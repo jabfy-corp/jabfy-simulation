@@ -1,8 +1,8 @@
 /** Data model of one agent run: follows POST /api/ai/prompt/stream and keeps every step with the state before and after it. No DOM here. */
 
-const RUN_FIELDS = ["nodes", "open", "lastByPath", "last", "final", "thought", "thoughtStart", "thoughtEnd", "streamEnded", "selected", "follow", "started", "realBefore", "real"];
+const RUN_FIELDS = ["nodes", "open", "lastByPath", "last", "final", "thought", "thoughtStart", "thoughtEnd", "streamEnded", "selected", "follow", "started", "realBefore", "real", "stopped"];
 
-const blankTurn = (n, ask) => ({ n, ask, nodes: [], open: {}, lastByPath: {}, last: null, final: null, thought: "", thoughtStart: null, thoughtEnd: null, streamEnded: false, selected: null, follow: true, started: null, realBefore: null, real: null });
+const blankTurn = (n, ask) => ({ n, ask, nodes: [], open: {}, lastByPath: {}, last: null, final: null, thought: "", thoughtStart: null, thoughtEnd: null, streamEnded: false, selected: null, follow: true, started: null, realBefore: null, real: null, stopped: false });
 
 /** Every turn of the conversation is kept: `turns`. The fields below read the turn being shown (`shown`), `cur` is the one still receiving events. */
 export class AgentLive {
@@ -67,12 +67,12 @@ export class AgentLive {
 
   goto(edge) { if (this.nodes.length) this.select(edge === "start" ? 0 : this.nodes.length - 1); }
 
-  async start(model, prompt, reflexion) {
+  async start(model, prompt, reflexion, signal) {
     this.beginTurn(prompt);
     const token = this.token;
     const turn = this.cur;
     const response = await fetch("/api/ai/prompt/stream", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, prompt, conversation_id: this.conversation, ...(reflexion ? { reflexion } : {}) }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, prompt, conversation_id: this.conversation, ...(reflexion ? { reflexion } : {}) }), signal,
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -86,7 +86,12 @@ export class AgentLive {
     const accepted = new Promise((resolve, reject) => { resolveAccepted = resolve; rejectAccepted = reject; });
     const pump = async () => {
       for (;;) {
-        const { done, value } = await reader.read();
+        let chunk;
+        try { chunk = await reader.read(); } catch (error) {
+          if (error?.name === "AbortError") { if (token === this.token) { turn.stopped = true; turn.streamEnded = true; this.notify(); } return; }
+          throw error;
+        }
+        const { done, value } = chunk;
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         let cut;

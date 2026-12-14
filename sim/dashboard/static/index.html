@@ -59,14 +59,16 @@
         </div>
       </aside>
       <aside id="dock-ai" class="float ai-dock" aria-label="Agent IA">
+        <div id="ai-handle" class="resize-handle left" role="separator" aria-orientation="vertical" aria-label="Largeur du panneau Agent" tabindex="0" title="Glisser pour changer la largeur"></div>
         <div class="float-head"><h2>Agent</h2><button class="close" type="button" data-close="ai" aria-label="Fermer">×</button></div>
         <div id="panel-ai" class="ai-panel">
             <div id="ai-thread" class="ai-thread" role="log" aria-live="polite" aria-label="Conversation avec l’agent"><p id="ai-empty" class="ai-empty">Écrivez à l’agent : la conversation continue d’un message à l’autre.</p></div>
             <p id="ai-feedback" class="feedback" role="status"></p>
-            <form id="ai-form" class="ai-form"><label class="sr" for="ai-prompt">Votre message</label><textarea id="ai-prompt" rows="2" maxlength="4000" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></textarea><select id="ai-model" class="sr" aria-label="Modèle"><option value="">Aucun modèle chargé</option></select><div class="ai-actions"><p id="ai-status" class="ai-status" role="status">Vérification du modèle…</p><label class="ai-level">Réflexion<select id="ai-level" aria-label="Niveau de réflexion"></select></label><button id="new-conversation" type="button" class="quiet-button">Nouvelle conversation</button><button id="ask-ai" type="submit" class="primary" disabled>Envoyer</button></div></form>
+            <form id="ai-form" class="ai-form"><label class="sr" for="ai-prompt">Votre message</label><textarea id="ai-prompt" rows="2" maxlength="4000" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></textarea><div class="ai-actions"><p id="ai-status" class="ai-status" role="status">Vérification du modèle…</p><label class="ai-level">Modèle<select id="ai-model" aria-label="Modèle"><option value="">Aucun modèle chargé</option></select></label><label class="ai-level">Réflexion<select id="ai-level" aria-label="Niveau de réflexion"></select></label><button id="new-conversation" type="button" class="quiet-button">Réinitialiser l’agent</button><button id="ask-ai" type="submit" class="primary" disabled>Envoyer</button></div></form>
           </div>
       </aside>
       <section id="dock-graph" class="float graph-dock observation" aria-label="Graphe de l’agent" hidden>
+        <div id="graph-handle" class="resize-handle right" role="separator" aria-orientation="vertical" aria-label="Largeur du panneau Graphe" tabindex="0" title="Glisser pour changer la largeur"></div>
         <div class="float-head"><div class="tabs" role="tablist" aria-label="Vues du graphe"><button id="gtab-steps" role="tab" aria-selected="true" data-gtab="steps">Étapes</button><button id="gtab-track" role="tab" aria-selected="false" data-gtab="track" tabindex="-1">Suivi d’état sur les tours</button></div><button class="close" type="button" data-close="graph" aria-label="Fermer">×</button></div>
         <div id="panel-graph" class="graph-panel">
           <div id="gpanel-steps" class="gpanel">
@@ -75,10 +77,10 @@
               <div class="graph-canvas"><svg id="graph-svg" role="img" aria-label="Graphe de l’agent : les étapes par lesquelles passe une demande" preserveAspectRatio="xMidYMid meet"></svg>
                 <div class="graph-tools" role="group" aria-label="Zoom du graphe"><button id="graph-zoom-in" type="button" aria-label="Agrandir" title="Agrandir (molette)">+</button><button id="graph-zoom-out" type="button" aria-label="Réduire" title="Réduire (molette)">−</button><button id="graph-fit" type="button" title="Tout voir dans le cadre">Ajuster</button></div>
                 <p class="graph-legend"><span class="k-plein"></span>enchaînement <span class="k-cond"></span>choix de l’agent <span class="k-pris"></span>chemin parcouru</p></div>
-              <div class="graph-side">
-                <div class="timeline-head"><h3>Tours de la conversation</h3><span id="graph-total" class="muted tiny"></span></div>
+              <details class="graph-side">
+                <summary class="timeline-head"><h3>Tours de la conversation</h3><span id="graph-total" class="muted tiny"></span></summary>
                 <div id="graph-events" class="turn-list" role="listbox" aria-label="Tours et actions de l’agent, dans l’ordre" tabindex="0"></div>
-              </div>
+              </details>
               <div id="graph-detail" class="step-panel"></div>
             </div>
           </div>

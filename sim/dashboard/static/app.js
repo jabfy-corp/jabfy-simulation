@@ -7,6 +7,8 @@ import { AIInspector } from "./ai.js";
 import { GraphView } from "./graph.js";
 import { Observation } from "./obs.js";
 import { $, el, text, clock } from "./ui.js";
+import { load as loadSaved, attach, WIDTH_KEYS, widthBounds, clampWidth, readNumber, writeValue } from "./persist.js";
+import { makeResizable } from "./resize.js";
 
 let scene;
 let editor;
@@ -39,7 +41,7 @@ function setDock(name, open) {
   if (name === "ai") stage.dataset.ai = open ? "open" : "closed";
   if (name === "gear") stage.dataset.gear = open ? "open" : "closed";
   if (open && name === "ai") ai?.open();
-  if (open && name === "graph") { ai?.open(); graph?.open(); }
+  if (open && name === "graph") { ai?.open(); graph?.open(); requestAnimationFrame(() => graph?.fit()); }
 }
 
 function toggleDock(name) { setDock(name, $(docks[name]).hidden); }
@@ -232,6 +234,32 @@ async function poll() {
   }
 }
 
+const storage = (() => { try { return window.localStorage; } catch { return null; } })();
+let flushSaved = () => {};
+addEventListener("pagehide", () => flushSaved());
+
+const PANELS = {
+  graph: { handle: "graph-handle", side: "right", min: 320, share: 0.7, fallback: 560, prop: "--graph-w" },
+  ai: { handle: "ai-handle", side: "left", min: 320, share: 0.5, fallback: 380, prop: "--ai-w" },
+};
+for (const [name, panel] of Object.entries(PANELS)) {
+  const stage = $("main");
+  const apply = (value) => {
+    const { min, max } = widthBounds(innerWidth, panel.min, panel.share);
+    const width = clampWidth(value, min, max, panel.fallback);
+    stage.style.setProperty(panel.prop, `${width}px`);
+    return width;
+  };
+  let width = apply(readNumber(storage, WIDTH_KEYS[name]) ?? panel.fallback);
+  makeResizable($(panel.handle), {
+    side: panel.side,
+    get: () => width,
+    set: (value) => { width = apply(value); if (name === "graph") graph?.fit(); },
+    commit: () => writeValue(storage, WIDTH_KEYS[name], width),
+  });
+  addEventListener("resize", () => { width = apply(width); });
+}
+
 async function start() {
   try {
     const [home, catalog] = await Promise.all([api.home(), api.catalog()]);
@@ -241,10 +269,14 @@ async function start() {
       onError: (message) => { userError = message; notice(message, true); },
     });
     ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: (n) => { setDock("graph", true); ai?.focusTurn(n); } });
+    ai.storage = storage;
     ai.live.readDevices = () => (state ? Object.fromEntries(state.devices.map((device) => [device.id, device.state || {}])) : null);
     graph = new GraphView(ai.live);
     new Observation(ai.live, "graph", { panel: "dock-graph", nameOf: (id) => state?.devices?.find((device) => device.id === id)?.name || id });
     ai.graph = graph;
+    const saved = loadSaved(storage);
+    if (saved) ai.restoreSaved(saved);
+    flushSaved = attach(ai.live, storage);
     editor.load(home);
     setDock("ai", !$("dock-ai").hidden);
     void poll();
