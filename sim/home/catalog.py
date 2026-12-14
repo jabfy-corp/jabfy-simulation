@@ -19,6 +19,10 @@ class TemperatureParams(NoParams):
     temperature: float = Field(strict=True, ge=5, le=35, allow_inf_nan=False)
 
 
+class WhiteParams(NoParams):
+    temperature: int = Field(strict=True, ge=2500, le=6500)
+
+
 class Color(NoParams):
     r: int = Field(strict=True, ge=0, le=255)
     g: int = Field(strict=True, ge=0, le=255)
@@ -35,6 +39,7 @@ _ACTIONS = {
     "toggle": ("Basculer", NoParams),
     "set_brightness": ("Régler la luminosité", BrightnessParams),
     "set_color": ("Changer la couleur", ColorParams),
+    "set_color_temp": ("Régler le blanc (kelvins)", WhiteParams),
     "set_temperature": ("Régler la consigne", TemperatureParams),
     "lock": ("Verrouiller", NoParams),
     "unlock": ("Déverrouiller", NoParams),
@@ -45,7 +50,7 @@ _POWER = ("turn_on", "turn_off", "toggle")
 _TYPES = {
     "on_off_light": ("Lampe", "switch", _POWER, ()),
     "dimmer_light": ("Lampe à variation", "switch", (*_POWER, "set_brightness"), ()),
-    "rgb_bulb": ("Ampoule RGB", "switch", (*_POWER, "set_brightness", "set_color"), ()),
+    "rgb_bulb": ("Ampoule RGB", "switch", (*_POWER, "set_brightness", "set_color", "set_color_temp"), ()),
     "motion_sensor": ("Détecteur de mouvement", "binary_sensor", (), ("motion",)),
     "door_lock": ("Serrure", "lock", ("lock", "unlock"), ()),
     "smoke_sensor": ("Détecteur de fumée", "binary_sensor", (), ("smoke_on", "smoke_off")),
