@@ -356,3 +356,36 @@ def test_a_bus_policy_rejection_does_not_execute_manual_control(house_api):
     assert "test_explicit_deny" in response.json()["reason"]
     assert len(runner.transport_calls) == before
     assert runner.bus_runner.audit.verify()
+
+
+def test_prompt_stream_is_relayed_from_core_as_server_sent_events(house_api):
+    sent = []
+    frames = [b'data: {"kind": "accepte", "prompt_id": "p1"}\n', b"\n",
+              b'data: {"i": 0, "kind": "debut"}\n', b"\n"]
+
+    def stream(path, body):
+        sent.append((path, body))
+        return iter(frames)
+
+    house_api.app.state.core_client.stream = stream
+    response = house_api.client.post("/api/ai/prompt/stream", json={"model": "qwen4", "prompt": "salon"})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.content == b"".join(frames)
+    assert sent == [("/prompt/stream", {"model": "qwen4", "prompt": "salon"})]
+
+
+def test_prompt_stream_is_guarded_like_prompt(house_api):
+    house_api.app.state.core_client.stream = lambda path, body: iter([])
+    client = house_api.client
+    assert client.post("/api/ai/prompt/stream", headers={"Origin": "http://evil.example"},
+                       json={"model": "m", "prompt": "salon"}).status_code == 403
+    assert client.post("/api/ai/prompt/stream", json={"model": "m"}).status_code == 422
+
+
+def test_core_client_stream_reports_core_down_before_streaming():
+    from fastapi import HTTPException
+    from sim.dashboard.core_client import CoreClient
+    with pytest.raises(HTTPException) as error:
+        CoreClient("http://127.0.0.1:9").stream("/prompt/stream", {"model": "m", "prompt": "x"})
+    assert error.value.status_code == 503

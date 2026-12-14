@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -110,6 +110,11 @@ def create_app(runner: Any, *, home=None, store=None, runner_factory=None,
     @app.post("/api/ai/prompt", status_code=202, dependencies=[Depends(same_origin)])
     def prompt(body: ProposalInput):
         return core.request("/prompt", body.model_dump())
+
+    @app.post("/api/ai/prompt/stream", dependencies=[Depends(same_origin)])
+    def prompt_stream(body: ProposalInput):
+        return StreamingResponse(core.stream("/prompt/stream", body.model_dump()), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.get("/api/ai/runs/{run_id}")
     def run(run_id: str = PathParam(pattern=r"^[0-9a-f-]{36}$")):

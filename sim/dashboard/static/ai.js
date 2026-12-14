@@ -1,6 +1,7 @@
 /** Jabfy Core reasons and acts through the bus; this panel only follows the run. */
 import { api } from "./api.js";
 import { $, el, text, options, feedback } from "./ui.js";
+import { AgentLive } from "./agent-live.js";
 
 const TERMINAL = new Set(["completed", "failed", "rejected", "no_action"]);
 const STEP_LABELS = { pending: "en attente", requested: "demandée", approved: "approuvée", rejected: "refusée", executed: "exécutée", failed: "échec" };
@@ -15,6 +16,7 @@ export class AIInspector {
     this.busy = false;
     this.runId = null;
     this.modelsAvailable = false;
+    this.live = new AgentLive($("agent-live"));
     $("refresh-ai").addEventListener("click", () => this.refresh());
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
   }
@@ -60,7 +62,7 @@ export class AIInspector {
     this.busy = true; $("ai-proposal").hidden = true;
     this.update(); feedback("ai-feedback", "Consigne envoyée à Jabfy Core…");
     try {
-      const { prompt_id: id } = await api.prompt($("ai-model").value, $("ai-prompt").value);
+      const { prompt_id: id } = await this.live.start($("ai-model").value, $("ai-prompt").value);
       this.runId = id;
       let run = await api.run(id);
       while (this.runId === id && !TERMINAL.has(run.status)) {

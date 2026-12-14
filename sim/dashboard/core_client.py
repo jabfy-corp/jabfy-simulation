@@ -28,3 +28,23 @@ class CoreClient:
             raise HTTPException(502, f"Jabfy Core : {detail}") from exc
         except (URLError, OSError, ValueError) as exc:
             raise HTTPException(503, "Jabfy Core est indisponible. Démarrez-le pour utiliser l’IA.") from exc
+
+    def stream(self, path: str, body: dict):
+        """POST then relay the server-sent events of Core line by line. Errors are raised before the first byte."""
+        request = Request(f"{self.base_url}{path}", data=json.dumps(body).encode(),
+                          headers={"Content-Type": "application/json", "Accept": "text/event-stream"})
+        try:
+            response = urlopen(request, timeout=150)
+        except HTTPError as exc:
+            try:
+                detail = json.loads(exc.read()).get("detail", str(exc))
+            except (ValueError, UnicodeDecodeError):
+                detail = str(exc)
+            raise HTTPException(502, f"Jabfy Core : {detail}") from exc
+        except (URLError, OSError, ValueError) as exc:
+            raise HTTPException(503, "Jabfy Core est indisponible. Démarrez-le pour utiliser l’IA.") from exc
+
+        def lines():
+            with response:
+                yield from response
+        return lines()

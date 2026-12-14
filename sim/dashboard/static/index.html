@@ -60,6 +60,16 @@
             <div class="subheading"><h3>Connexion à Jabfy Core</h3><button id="refresh-ai" class="small-button">Actualiser</button></div><p id="ai-status" class="muted small" role="status">Ouvrez ce panneau pour vérifier les modèles disponibles.</p>
             <form id="ai-form" class="stack"><label class="field">Modèle<select id="ai-model" required><option value="">Aucun modèle chargé</option></select></label><label class="field">Que souhaitez-vous ?<textarea id="ai-prompt" rows="4" maxlength="4000" placeholder="Allume les lampes du salon." required></textarea></label><button id="ask-ai" type="submit" class="primary" disabled>Envoyer à Jabfy Core</button></form>
             <div id="ai-proposal" class="proposal" hidden><h3>Raisonnement de Jabfy Core</h3><p id="ai-explanation" class="small"></p><ol id="ai-commands"></ol></div><p id="ai-feedback" class="feedback" role="status"></p>
+            <details id="agent-live" class="agent-live" open hidden><summary>Ce que fait l’agent, étape par étape</summary>
+              <div id="agent-frise" class="agent-frise"></div>
+              <div id="agent-state" class="agent-state"></div>
+              <p class="muted tiny">La réflexion interne du modèle n’est pas montrée : on voit ce qu’il a compris et ce qu’il a proposé.</p>
+              <details open><summary>Demande comprise</summary><p id="agent-understood" class="small"></p></details>
+              <details><summary>Plan</summary><pre id="agent-plan"></pre></details>
+              <details open><summary>Commandes</summary><div id="agent-commands"></div></details>
+              <details open><summary>Verdict du Guard</summary><div id="agent-guard"></div></details>
+              <details open><summary>Réponse</summary><p id="agent-answer" class="small"></p></details>
+            </details>
             <details class="inventory-details"><summary>Inventaire transmis à l’IA</summary><p class="muted tiny">Données du simulateur et capacités réellement disponibles.</p><pre id="ai-context">Inventaire non chargé.</pre></details>
           </section>
         </aside>

@@ -156,3 +156,18 @@ body[data-offline="true"] .live-label { color: #9d7051; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.agent-live { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 11px; }
+.agent-live > summary { font-weight: 600; cursor: pointer; }
+.agent-live details { margin-top: 8px; }
+.agent-live pre { max-height: 220px; overflow: auto; font-size: 10px; background: #f3f6ec; padding: 8px; line-height: 1.5; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-frise { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.agent-node { border: 1px solid #d9e4ca; background: #f0f5e9; border-radius: 14px; padding: 4px 10px; font-size: 11px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; }
+.agent-node small { color: #6b7d5a; font-size: 9px; }
+.agent-node.running { border-color: #c9a227; background: #fbf4d9; }
+.agent-node.error { border-color: #a85a3e; background: #f7e3dc; }
+.agent-node.inner { opacity: .7; }
+.agent-node.selected { outline: 2px solid #527942; }
+.agent-state details.changed > summary { color: #527942; font-weight: 600; }
+.agent-msg { margin: 4px 0; overflow-wrap: anywhere; }
+.agent-msg.new { background: #e6f0d8; border-radius: 4px; padding: 2px 4px; }

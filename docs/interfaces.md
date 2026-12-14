@@ -17,6 +17,7 @@ Servie par `sim/dashboard/app.py`. Les routes qui modifient l'état refusent les
 | GET | `/api/ai/models` | Modèles disponibles, via `GET /models` de Core |
 | POST | `/api/ai/propose` | `{model, prompt}` transmis à `POST /simulation/propose` de Core |
 | POST | `/api/ai/prompt` | `{model, prompt}` transmis à `POST /prompt` de Core (202) |
+| POST | `/api/ai/prompt/stream` | `{model, prompt}` transmis à `POST /prompt/stream` de Core ; flux SSE : trame `accepte` puis les événements de l'agent jusqu'à `fin` (vue « Ce que fait l'agent » de l'onglet IA) |
 | GET | `/api/ai/runs/{run_id}` | Suivi d'une exécution, via `GET /prompts/{id}` de Core |
 
 `prompt` fait de 1 à 4000 caractères. `/api/ai/prompt` et `/api/ai/runs/{id}` passent par `POST /prompt` et `GET /prompts/{id}` de Core, sur `main` depuis jabfy-corp/jabfy-core#13. `/api/ai/propose` passe par `POST /simulation/propose`, toujours présente sur `main` de Core. Le détail du contrat est dans [Architecture du prototype de maison](house-architecture.md).
