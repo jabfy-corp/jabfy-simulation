@@ -118,3 +118,10 @@ def test_the_default_house_has_a_neutral_salon_plug_with_its_topic():
     built = {d.id: d for d in build_devices(to_sim_config(home, home_config()))}
     assert built["salon_prise"].command_topic == "zigbee2mqtt/sim_maison_salon_prise/set"
     assert isinstance(built["salon_prise"], SmartPlug)
+
+
+def test_the_salon_plug_starts_on_in_the_default_house():
+    home = default_home()
+    built = {d.id: d for d in build_devices(to_sim_config(home, home_config()))}
+    assert built["salon_prise"].state is True
+    assert built["salon_prise"].power_w > 0

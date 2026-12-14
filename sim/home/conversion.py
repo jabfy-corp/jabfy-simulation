@@ -13,6 +13,7 @@ from sim.home.models import Automation, Home, HouseDevice, LIGHT_TYPES, Room
 _COLORS = ("#dce9e2", "#f2e4d2", "#e1e6ef", "#ece0ed", "#e5e9d3")
 _INITIAL = {
     "door_lock": {"locked": True},
+    "smart_plug": {"state": True},
     "temperature_sensor": {"temperature": 20.5, "humidity": 48.0, "seed": 42},
     "thermostat": {"setpoint": 21.0, "current_temperature": 19.5},
 }
