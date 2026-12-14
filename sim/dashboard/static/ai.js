@@ -13,6 +13,7 @@ export class AIInspector {
     this.getDirty = getDirty;
     this.onAction = onAction;
     this.onGraph = onGraph;
+    this.emptyNote = $("ai-empty");
     this.loaded = false;
     this.loading = false;
     this.busy = false;
@@ -35,7 +36,7 @@ export class AIInspector {
     this.live.newConversation();
     this.runId = null; this.run = null; this.turn = null;
     this.live.reset();
-    $("ai-thread").replaceChildren($("ai-empty"));
+    $("ai-thread").replaceChildren(this.emptyNote);
     $("ai-prompt").value = "";
     this.say("Nouvelle conversation : l’agent ne tient plus compte des échanges précédents.");
   }
@@ -119,7 +120,7 @@ export class AIInspector {
   /** A new exchange: the user's bubble, then the agent's reply that fills in as the stream arrives. */
   addTurn(prompt) {
     const thread = $("ai-thread");
-    $("ai-empty").remove();
+    this.emptyNote.remove();
     const think = el("details", "ai-think");
     const summary = el("summary", "", "Réflexion…");
     const body = el("pre", "ai-think-body");
