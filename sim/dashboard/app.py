@@ -1,11 +1,13 @@
 """HTTP routes for the house document, live simulation, controls and AI bridge."""
 
+import hashlib
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -15,6 +17,34 @@ from sim.home.catalog import catalog
 from sim.home.models import Home
 
 STATIC = Path(__file__).with_name("static")
+ASSETS = ("*.js", "*.css", "vendor/*.js")
+
+
+def asset_version(root: Path = STATIC) -> str:
+    """Hash of every served script and stylesheet: changes whenever any of them changes."""
+    digest = hashlib.sha256()
+    for path in sorted(p for pattern in ASSETS for p in root.glob(pattern)):
+        digest.update(path.relative_to(root).as_posix().encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+def versioned_index(root: Path = STATIC) -> str:
+    """index.html with every asset URL, and every module import, carrying ?v=<hash>.
+
+    The import map rewrites the resolved URL of each module, so the `import ... from "./x.js"`
+    lines inside the modules need no edit and still land on the versioned URL.
+    """
+    version = asset_version(root)
+    html = (root / "index.html").read_text(encoding="utf-8")
+    imports = {f"/static/{p.relative_to(root).as_posix()}": f"/static/{p.relative_to(root).as_posix()}?v={version}"
+               for pattern in ("*.js", "vendor/*.js") for p in sorted(root.glob(pattern))}
+    imports["three"] = imports["/static/vendor/three.module.js"]
+    importmap = json.dumps({"imports": imports}, separators=(",", ":"))
+    html = html.replace('{"imports":{"three":"/static/vendor/three.module.js"}}', importmap)
+    for asset in ("app.css", "app.js"):
+        html = html.replace(f'"/static/{asset}"', f'"/static/{asset}?v={version}"')
+    return html
 
 
 class InputModel(BaseModel):
@@ -126,7 +156,7 @@ def create_app(runner: Any, *, home=None, store=None, runner_factory=None,
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+        return HTMLResponse(versioned_index(), headers={"Cache-Control": "no-store"})
 
     class RevalidatedStatic(StaticFiles):
         async def get_response(self, path, scope):
