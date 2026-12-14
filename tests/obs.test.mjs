@@ -13,7 +13,7 @@ class Node_ {
   click() { (this.listeners.click || []).forEach((f) => f()); }
 }
 const byId = new Map();
-for (const id of ["home-status", "home-summary", "home-events", "home-total", "home-detail", "graph-status", "graph-summary", "graph-events", "timeline-total", "graph-detail"]) byId.set(id, new Node_("div"));
+for (const id of ["home-status", "home-summary", "home-events", "home-total", "home-detail", "graph-status", "graph-summary", "graph-events", "graph-total", "graph-detail"]) byId.set(id, new Node_("div"));
 globalThis.document = { getElementById: (id) => byId.get(id) ?? null, createElement: (t) => new Node_(t), addEventListener() {} };
 
 const { Observation } = await import("../sim/dashboard/static/obs.js");
