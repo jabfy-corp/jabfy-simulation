@@ -54,44 +54,29 @@
             <div id="device-edit" hidden><form id="device-form" class="form-grid"></form><p class="muted tiny">Les positions X / Z sont relatives à la pièce, en mètres.</p><button id="delete-device" class="danger-link">Supprimer cet appareil</button></div>
             <div class="divider"></div><div class="subheading"><h3>Piloter en direct</h3></div><p id="device-state" class="state-reading">Aucun appareil sélectionné</p><div id="manual-controls" class="stack"></div><p id="control-feedback" class="feedback" role="status"></p>
           </section>
-          <section id="panel-ai" class="tab-panel" role="tabpanel" aria-labelledby="tab-ai" hidden>
-            <div class="panel-heading"><h2>Donner une intention</h2><span class="tag">IA locale</span></div>
-            <p class="muted small">L’IA reçoit l’inventaire de la maison, les états et les commandes disponibles. Jabfy Core exécute ses actions après vérification par le bus.</p>
-            <div class="subheading"><h3>Connexion à Jabfy Core</h3><button id="refresh-ai" class="small-button">Actualiser</button></div><p id="ai-status" class="muted small" role="status">Ouvrez ce panneau pour vérifier les modèles disponibles.</p>
-            <form id="ai-form" class="stack"><label class="field">Modèle<select id="ai-model" required><option value="">Aucun modèle chargé</option></select></label><label class="field">Que souhaitez-vous ?<textarea id="ai-prompt" rows="4" maxlength="4000" placeholder="Allume les lampes du salon." required></textarea></label><button id="ask-ai" type="submit" class="primary" disabled>Envoyer à Jabfy Core</button></form>
+          <section id="panel-ai" class="tab-panel ai-panel" role="tabpanel" aria-labelledby="tab-ai" hidden>
+            <form id="ai-form" class="ai-form"><label class="sr" for="ai-prompt">Votre demande</label><textarea id="ai-prompt" rows="3" maxlength="4000" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></textarea><select id="ai-model" class="sr" aria-label="Modèle"><option value="">Aucun modèle chargé</option></select><div class="ai-actions"><p id="ai-status" class="ai-status" role="status">Vérification du modèle…</p><button id="ask-ai" type="submit" class="primary" disabled>Envoyer</button></div></form>
             <p id="ai-feedback" class="feedback" role="status"></p>
-            <details id="agent-live" class="agent-live" open hidden><summary>Ce que fait l’agent, étape par étape</summary>
-              <div id="agent-frise" class="agent-frise"></div>
-              <div id="agent-state" class="agent-state"></div>
-              <p class="muted tiny">La réflexion interne du modèle n’est pas montrée : on voit ce qu’il a compris et ce qu’il a proposé.</p>
-              <details open><summary>Demande comprise</summary><p id="agent-understood" class="small"></p></details>
-              <details><summary>Plan</summary><pre id="agent-plan"></pre></details>
-              <details open><summary>Commandes</summary><div id="agent-commands"></div></details>
-              <details open><summary>Verdict du Guard</summary><div id="agent-guard"></div></details>
-              <details open><summary>Ce qui a été fait dans la maison</summary><ol id="ai-commands" class="agent-done"></ol></details>
-              <details open><summary>Réponse</summary><p id="agent-answer" class="small"></p></details>
-            </details>
-            <details class="inventory-details"><summary>Inventaire transmis à l’IA</summary><p class="muted tiny">Données du simulateur et capacités réellement disponibles.</p><pre id="ai-context">Inventaire non chargé.</pre></details>
+            <article id="ai-answer" class="ai-answer" hidden></article>
           </section>
           <section id="panel-graph" class="tab-panel graph-panel" role="tabpanel" aria-labelledby="tab-graph" hidden>
             <div class="graph-top">
-              <form id="graph-form" class="graph-form"><label class="graph-model">Modèle<select id="graph-model"><option value="qwen4">qwen4</option></select></label><label class="graph-ask"><span class="sr">Votre demande</span><input id="graph-prompt" maxlength="4000" autocomplete="off" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></label><button id="graph-send" type="submit" class="primary" disabled>Envoyer à l’agent</button></form>
+              <form id="graph-form" class="graph-form"><label class="graph-ask"><span class="sr">Votre demande</span><input id="graph-prompt" maxlength="4000" autocomplete="off" placeholder="Que souhaitez-vous ? Par exemple : allume la lampe du salon" required></label><select id="graph-model" class="sr" aria-label="Modèle"><option value="qwen4">qwen4</option></select><button id="graph-send" type="submit" class="primary" disabled>Envoyer à l’agent</button></form>
               <div id="graph-devices" class="graph-devices" aria-label="État des lampes"></div>
             </div>
-            <div class="graph-bar"><p id="graph-status" class="graph-status" data-mode="repos" role="status">Chargement du graphe…</p><p id="graph-feedback" class="feedback" role="status"></p></div>
-            <p id="graph-summary" class="graph-summary" role="status" hidden></p>
+            <div class="graph-bar"><p id="graph-status" class="graph-status" data-mode="repos" role="status">Chargement du graphe…</p><p id="graph-summary" class="graph-summary" role="status" hidden></p><p id="graph-feedback" class="feedback" role="status"></p></div>
             <div class="graph-body">
               <div class="graph-canvas"><svg id="graph-svg" role="img" aria-label="Graphe de l’agent : les étapes par lesquelles passe une demande" preserveAspectRatio="xMidYMid meet"></svg>
-                <p class="graph-legend"><span class="k-plein"></span>enchaînement <span class="k-cond"></span>choix de l’agent <span class="k-pris"></span>chemin parcouru · ×2 = étape repassée deux fois</p></div>
+                <p class="graph-legend"><span class="k-plein"></span>enchaînement <span class="k-cond"></span>choix de l’agent <span class="k-pris"></span>chemin parcouru</p></div>
               <div class="graph-side">
-                <h3>Déroulé</h3><ol id="graph-events" class="graph-events"></ol>
-                <h3>État de l’agent</h3><p id="graph-hint" class="muted tiny">Cliquez sur une étape du graphe ou du déroulé pour voir ce que l’agent savait à ce moment.</p><div id="graph-detail" class="agent-state"></div>
+                <div class="timeline-head"><h3>Actions de l’agent</h3><span id="timeline-total" class="muted tiny"></span></div>
+                <div id="graph-events" class="timeline" role="listbox" aria-label="Actions de l’agent, dans l’ordre" tabindex="0"></div>
+                <div id="graph-detail" class="step-panel"></div>
               </div>
             </div>
           </section>
         </aside>
       </div>
-      <section class="activity" aria-label="Journal de la simulation"><details open><summary><span>Le fil de la simulation</span><span id="event-summary" class="muted tiny">En attente</span></summary><ol id="events" class="events"><li class="muted small">Les actions et changements d’état apparaîtront ici.</li></ol></details></section>
     </main>
     <footer><span>JABFY SIM · Prototype local</span><span id="simulation-summary">Appareils virtuels, états réels du simulateur.</span></footer>
     <noscript><p class="notice">Activez JavaScript pour éditer et visiter la maison.</p></noscript>

@@ -290,3 +290,17 @@ def test_ui_parser_defaults_and_overrides():
     assert args.broker == "localhost:1884"
     assert args.host == "0.0.0.0"
     assert args.port == 8082
+
+
+def test_state_view_logic_in_node():
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if node is None:
+        import pytest
+        pytest.skip("node absent")
+    script = Path(__file__).parent / "state_view.test.mjs"
+    done = subprocess.run([node, str(script)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

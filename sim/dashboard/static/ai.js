@@ -1,4 +1,4 @@
-/** Jabfy Core reasons and acts through the bus; this panel only follows the run. */
+/** Jabfy Core reasons and acts through the bus; this panel asks, then shows the answer and what was done. */
 import { api } from "./api.js";
 import { $, el, text, options, feedback } from "./ui.js";
 import { AgentLive } from "./agent-live.js";
@@ -8,19 +8,22 @@ const TERMINAL = new Set(["completed", "failed", "rejected", "no_action"]);
 const STEP_LABELS = { pending: "en attente", requested: "demandée", approved: "approuvée", rejected: "refusée", executed: "exécutée", failed: "échec" };
 
 export class AIInspector {
-  constructor({ getHome, getDirty, onAction }) {
+  constructor({ getHome, getDirty, onAction, onGraph }) {
     this.getHome = getHome;
     this.getDirty = getDirty;
     this.onAction = onAction;
+    this.onGraph = onGraph;
     this.loaded = false;
     this.loading = false;
     this.busy = false;
     this.runId = null;
+    this.run = null;
     this.modelsAvailable = false;
-    this.live = new AgentLive($("agent-live"));
+    this.live = new AgentLive();
     this.graph = null;
-    $("refresh-ai").addEventListener("click", () => this.refresh());
+    this.live.listeners.push(() => this.renderAnswer());
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
+    $("ai-prompt").addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); this.send(); } });
   }
 
   async open() { if (!this.loaded && !this.loading) await this.refresh(); }
@@ -28,11 +31,8 @@ export class AIInspector {
   async refresh() {
     if (this.loading) return;
     this.loading = true;
-    $("refresh-ai").disabled = true;
-    text($("ai-status"), "Recherche des modèles et lecture de l’inventaire…");
-    const [context, models] = await Promise.allSettled([api.context(), api.models()]);
-    if (context.status === "fulfilled") text($("ai-context"), JSON.stringify(context.value, null, 2));
-    else text($("ai-context"), `Inventaire indisponible : ${context.reason.message}`);
+    text($("ai-status"), "Vérification du modèle…");
+    const [models] = await Promise.allSettled([api.models()]);
     if (models.status === "fulfilled") {
       const data = models.value;
       const items = Array.isArray(data) ? data : data.models || [];
@@ -44,9 +44,9 @@ export class AIInspector {
       options($("ai-model"), list, chosen.some((m) => m.value === "qwen4") ? "qwen4" : undefined);
       this.graph?.setModels(list, $("ai-model").value);
       const unavailableReason = data.available === false && /ollama/i.test(String(data.reason || ""))
-        ? "Ollama est indisponible. Démarrez Ollama avec un modèle local, puis actualisez."
-        : data.reason || "Aucun modèle local disponible. Démarrez Ollama et installez un modèle pour utiliser l’IA.";
-      text($("ai-status"), this.modelsAvailable ? `Prêt avec qwen4, le modèle de l’agent.` : unavailableReason);
+        ? "Ollama est indisponible. Démarrez Ollama avec un modèle local."
+        : data.reason || "Aucun modèle local disponible.";
+      text($("ai-status"), this.modelsAvailable ? "qwen4 · prêt" : unavailableReason);
     } else {
       this.modelsAvailable = false;
       options($("ai-model"), [{ value: "", label: "IA indisponible" }]);
@@ -54,7 +54,6 @@ export class AIInspector {
       text($("ai-status"), `IA indisponible : ${models.reason.message}`);
     }
     this.loading = false; this.loaded = true;
-    $("refresh-ai").disabled = false;
     this.update();
   }
 
@@ -74,7 +73,8 @@ export class AIInspector {
   async send(model = $("ai-model").value, prompt = $("ai-prompt").value) {
     if (this.busy || this.getDirty() || !model || !prompt.trim()) return;
     this.busy = true;
-    this.update(); this.say("Demande envoyée à l’agent…");
+    this.run = null;
+    this.update(); this.say("");
     try {
       const { prompt_id: id } = await this.live.start(model, prompt);
       this.runId = id;
@@ -85,26 +85,45 @@ export class AIInspector {
         run = await api.run(id);
       }
       this.render(run);
-      if (run.status === "completed") this.say(`${run.steps.length} action${run.steps.length > 1 ? "s" : ""} exécutée${run.steps.length > 1 ? "s" : ""} dans la maison.`);
-      else if (run.status === "no_action") this.say("L’agent n’a lancé aucune action : il a répondu sans toucher à la maison.");
-      else this.say(explainError(run.error, model), true);
+      if (run.status === "failed" || run.status === "rejected") this.say(explainError(run.error, model), true);
     } catch (error) { this.say(explainError(error.message, model), true); }
     finally { this.busy = false; this.update(); this.onAction?.(); }
   }
 
   render(run) {
-    if (run.status === "queued" || run.status === "planning") {
-      this.say("L’agent analyse la maison…");
+    this.run = run;
+    this.renderAnswer();
+  }
+
+  /** One calm card: the agent's answer, the commands it ran, and a link to the Graphe. */
+  renderAnswer() {
+    const box = $("ai-answer"), live = this.live, final = live.final;
+    box.hidden = !final && !live.nodes.length;
+    if (box.hidden) return;
+    box.replaceChildren();
+    if (!final) {
+      box.dataset.mode = "travail";
+      box.append(el("p", "ai-wait", "L’agent réfléchit…"));
       return;
     }
-    $("ai-commands").replaceChildren();
-    for (const step of run.steps) {
-      const device = this.getHome()?.devices.find((d) => d.id === step.device_id);
-      const delay = step.delay_ms ? `après ${step.delay_ms / 1000} s · ` : "";
-      const params = Object.keys(step.params || {}).length ? ` ${JSON.stringify(step.params)}` : "";
-      const reason = step.reason && step.status !== "executed" ? ` (${step.reason})` : "";
-      $("ai-commands").append(el("li", "", `${delay}${device?.name || step.device_id} : ${step.action}${params} — ${STEP_LABELS[step.status] || step.status}${reason}`));
+    const failed = final.statut === "failed";
+    box.dataset.mode = failed ? "echec" : "fini";
+    box.append(el("p", "ai-reply", final.message_final || final.erreur || "—"));
+    const steps = this.run?.steps || [];
+    if (steps.length) {
+      const list = el("ul", "ai-done");
+      for (const step of steps) {
+        const device = this.getHome()?.devices.find((d) => d.id === step.device_id);
+        const delay = step.delay_ms ? `après ${step.delay_ms / 1000} s · ` : "";
+        const params = Object.keys(step.params || {}).length ? ` ${Object.values(step.params).join(", ")}` : "";
+        const reason = step.reason && step.status !== "executed" ? ` (${step.reason})` : "";
+        list.append(el("li", `step-${step.status}`, `${delay}${device?.name || step.device_id} : ${step.action}${params} — ${STEP_LABELS[step.status] || step.status}${reason}`));
+      }
+      box.append(list);
     }
-    if (run.status === "running") this.say("Exécution des commandes en cours…");
+    const link = el("button", "link-button", "Voir chaque étape dans le Graphe");
+    link.type = "button";
+    link.addEventListener("click", () => this.onGraph?.());
+    box.append(link);
   }
 }

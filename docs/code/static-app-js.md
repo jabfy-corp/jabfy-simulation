@@ -19,8 +19,6 @@ Dépôt : [jabfy-simulation](README.md) · 264 lignes · statut : **actif**
 | 97 | `draftChanged()` |  |
 | 117 | `saveHome()` |  |
 | 146 | `renderHealth()` |  |
-| 160 | `eventEntity()` |  |
-| 173 | `renderEvents()` |  |
 | 206 | `refreshSoon()` |  |
 | 211 | `poll()` |  |
 | 244 | `start()` |  |

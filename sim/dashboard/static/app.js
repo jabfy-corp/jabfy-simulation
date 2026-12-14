@@ -5,7 +5,7 @@ import { HouseEditor } from "./editor.js";
 import { DeviceControls, describeState } from "./controls.js";
 import { AIInspector } from "./ai.js";
 import { GraphView } from "./graph.js";
-import { $, el, text, clock, humanize } from "./ui.js";
+import { $, el, text, clock } from "./ui.js";
 
 let scene;
 let editor;
@@ -21,7 +21,6 @@ let lastReceived;
 let revision;
 let timer;
 let polling = false;
-const eventNodes = new Map();
 
 function notice(message, error = false) {
   $("notice").hidden = !message;
@@ -161,52 +160,6 @@ function renderHealth() {
   notice(message, !online || Boolean(userError) || state?.status === "error");
 }
 
-function eventEntity(entity) {
-  const home = editor?.home;
-  const devices = home?.devices || [];
-  const raw = String(entity || "");
-  const normalized = raw.includes(".") ? raw.split(".").slice(1).join(".") : raw;
-  return devices.slice().sort((a, b) => b.id.length - a.id.length).find((device) => {
-    // Match the exact namespace used by sim.home.conversion.device_wire_id().
-    const wireId = `sim_${home.id}_${device.id}`;
-    return device.id === raw || normalized === device.id || normalized.startsWith(`${device.id}_`)
-      || normalized === wireId || normalized.startsWith(`${wireId}_`);
-  });
-}
-
-function renderEvents(events) {
-  const list = $("events");
-  if (!eventNodes.size) list.replaceChildren();
-  const shown = events.slice(0, 18);
-  const wanted = new Set(shown.map((event) => event.id));
-  for (const [id, node] of eventNodes) if (!wanted.has(id)) { node.remove(); eventNodes.delete(id); }
-  for (const event of shown) {
-    let node = eventNodes.get(event.id);
-    if (!node) {
-      node = el("li"); node.append(el("strong"), el("time"), el("small")); eventNodes.set(event.id, node);
-    }
-    const type = event.type || "";
-    const labels = { "command.requested": "Action proposée", "command.approved": "Action autorisée", "command.rejected": "Action refusée", "command.executed": "Action exécutée", "command.failed": "Échec de l’action", "state.changed": "État mis à jour", "simulation.motion": "Mouvement simulé", "simulation.smoke_on": "Fumée simulée", "simulation.smoke_off": "Fumée dissipée", "home.saved": "Maison enregistrée" };
-    const device = eventEntity(event.entity);
-    let detail = [device?.name || event.entity, event.action, event.reason].filter(Boolean).join(" · ");
-    if (type === "state.changed" && device && event.value) detail = `${device.name} · ${describeState({ ...device, state: event.value })}`;
-    text(node.children[0], labels[type] || humanize(type.replaceAll(".", " ")));
-    const date = new Date(event.time);
-    text(node.children[1], Number.isNaN(date.getTime()) ? "—" : clock.format(date));
-    node.children[1].dateTime = event.time;
-    text(node.children[2], detail);
-    node.dataset.error = String(/failed|rejected|error/.test(type));
-  }
-  let next = list.firstElementChild;
-  for (const event of shown) {
-    const node = eventNodes.get(event.id);
-    if (node !== next) list.insertBefore(node, next);
-    next = node.nextElementSibling;
-  }
-  if (!shown.length && !list.childElementCount) list.append(el("li", "muted small", "Aucune action pour le moment. Sélectionnez un appareil pour le piloter."));
-  text($("event-summary"), `${events.length} événements récents`);
-}
-
 function refreshSoon() {
   clearTimeout(timer);
   if (!polling) void poll();
@@ -231,7 +184,6 @@ async function poll() {
     graph?.updateDevices();
     controls?.update(state, true);
     ai?.update(state.home_revision);
-    renderEvents(state.events || []);
     for (const [id, row] of editor.deviceRows) {
       const live = state.devices.find((device) => device.id === id);
       text(row.status, live ? describeState(live) : "À enregistrer");
@@ -254,7 +206,7 @@ async function start() {
       onChange: draftChanged, onSelect: selectDevice,
       onError: (message) => { userError = message; notice(message, true); },
     });
-    ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon });
+    ai = new AIInspector({ getHome: () => editor.home, getDirty: () => editor.dirty, onAction: refreshSoon, onGraph: () => showTab("graph") });
     graph = new GraphView(ai.live, { getDevices: () => state?.devices, onSend: (model, prompt) => ai.send(model, prompt) });
     ai.graph = graph;
     editor.load(home);

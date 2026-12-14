@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { $, el, text, options } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
+import { kindOf, KINDS, VIEWS, headline, renderStep, seconds as secs } from "./state-view.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const NW = 160, NH = 64, ROW = 20, PADX = 12, SIDE = 76, TITLE = 34, COLGAP = 28, MARGIN = 14, TOPLANE = 30, BOTLANE = 70, SAT = 40;
@@ -175,6 +176,7 @@ export class GraphView {
     this.frameEls = new Map();
     this.lastDeviceStates = new Map();
     live.listeners.push(() => this.update());
+    document.addEventListener("keydown", (event) => this.keyboard(event));
     $("graph-form").addEventListener("submit", (event) => { event.preventDefault(); this.onSend($("graph-model").value, $("graph-prompt").value); });
     setInterval(() => { if (this.live.nodes.some((n) => n.t1 == null) && !this.live.final) this.tick(); }, 250);
   }
@@ -252,7 +254,7 @@ export class GraphView {
 
   pick(id) {
     const index = this.live.nodes.map((n) => this.idOf(n)).lastIndexOf(id);
-    if (index < 0) { this.live.select(null); text($("graph-hint"), `« ${frenchName(id)} » n’a pas encore servi pour cette demande.`); return; }
+    if (index < 0) return;
     this.live.select(index);
   }
 
@@ -262,7 +264,7 @@ export class GraphView {
       const running = this.live.nodes.filter((n) => this.idOf(n) === id && n.t1 == null);
       if (running.length) text(refs.time, seconds((now - running[running.length - 1].t0) * 1000));
     }
-    this.renderEvents();
+    this.renderTimeline();
   }
 
   update() {
@@ -317,10 +319,8 @@ export class GraphView {
       path.setAttribute("marker-end", used ? "url(#flèche-prise)" : "url(#flèche)");
     }
     this.renderStatus();
-    this.renderEvents();
-    this.live.renderState($("graph-detail"));
-    const picked = nodes[this.live.selected];
-    if (picked) text($("graph-hint"), `${frenchName(this.idOf(picked))} — ${frenchHint(this.idOf(picked))}`);
+    this.renderTimeline();
+    this.renderDetail();
   }
 
   selectedId() {
@@ -364,36 +364,97 @@ export class GraphView {
     box.replaceChildren(el("span", "", understood), el("b", "", ` → ${outcome}`));
   }
 
-  renderEvents() {
+  /** Gantt-like list of every action in order: kind, name, a bar placed on the run's time scale, duration. */
+  renderTimeline() {
     const list = $("graph-events");
     const live = this.live;
+    const keep = list.scrollTop;
     list.replaceChildren();
-    if (!live.nodes.length) { list.append(el("li", "muted small", "Le déroulé s’écrira ici, étape après étape.")); return; }
-    const t0 = live.started ?? live.nodes[0].t0;
+    if (!live.nodes.length) {
+      list.append(el("p", "empty", live.started ? "En file d’attente chez AgentOS…" : "Les actions de l’agent s’afficheront ici, dans l’ordre."));
+      text($("timeline-total"), "");
+      return;
+    }
+    const t0 = live.nodes[0].t0;
     const now = Date.now() / 1000;
+    const end = Math.max(...live.nodes.map((n) => n.t1 ?? now), t0 + 0.001);
+    const span = end - t0;
     live.nodes.forEach((node, index) => {
-      const id = this.idOf(node);
       const running = node.t1 == null;
-      const row = el("li", `${running ? "actif" : node.error ? "erreur" : "fait"}${live.selected === index ? " choisi" : ""}${node.path.length ? " interne" : ""}`);
-      const button = el("button", "");
-      button.type = "button";
-      button.append(el("time", "", `+${(((node.t0 - t0)) ).toFixed(1)} s`), el("strong", "", frenchName(id)),
-        el("span", "", running ? "en cours…" : seconds(((node.t1 || now) - node.t0) * 1000)));
-      if (node.fields.length) button.append(el("small", "", `modifie : ${node.fields.join(", ")}`));
-      if (node.error) button.append(el("small", "", `erreur : ${node.error}`));
-      button.addEventListener("click", () => live.select(index));
-      row.append(button);
+      const kind = kindOf(node);
+      const row = el("button", `tl-row k-${kind}${running ? " running" : node.error ? " error" : ""}${live.selected === index ? " selected" : ""}${node.path.length ? " inner" : ""}`);
+      row.type = "button";
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", String(live.selected === index));
+      row.tabIndex = -1;
+      const track = el("span", "tl-track");
+      const bar = el("i", "tl-bar");
+      bar.style.left = `${((node.t0 - t0) / span) * 100}%`;
+      bar.style.width = `max(4px, ${(((node.t1 ?? now) - node.t0) / span) * 100}%)`;
+      track.append(bar);
+      row.append(el("span", "tl-dot"), el("span", "tl-name", frenchName(this.idOf(node))), track, el("span", "tl-time", running ? "…" : secs(((node.t1 ?? now) - node.t0) * 1000)));
+      row.title = `${KINDS[kind]} · ${frenchHint(this.idOf(node))}`;
+      row.addEventListener("click", () => live.select(index));
       list.append(row);
     });
-    if (live.final) {
-      const row = el("li", live.final.statut === "failed" ? "erreur" : "fait");
-      const body = el("div", "fin");
-      body.append(el("strong", "", live.final.statut === "failed" ? "Arrêt" : "Réponse"), el("span", "", live.final.message_final || live.final.erreur || "—"));
-      row.append(body);
-      list.append(row);
+    text($("timeline-total"), `${live.nodes.length} étape${live.nodes.length > 1 ? "s" : ""} · ${secs(span * 1000)}`);
+    list.scrollTop = keep;
+    const chosen = list.querySelector(".selected");
+    if (chosen) chosen.scrollIntoView({ block: "nearest" });
+  }
+
+  /** The single state panel: header of the chosen action, a four-way switch, then the uniform view. */
+  renderDetail() {
+    const box = $("graph-detail"), live = this.live;
+    const node = live.nodes[live.selected];
+    const body = box.querySelector(".step-body");
+    const keep = body ? body.scrollTop : 0;
+    this.view ??= "changes";
+    const sameNode = box.dataset.node === String(live.selected) && box.dataset.view === this.view;
+    box.replaceChildren();
+    if (!node) {
+      box.append(el("p", "empty", "Choisissez une action dans la liste ou sur le graphe : vous verrez ce que l’agent savait, ce qu’il a reçu et ce qu’il a changé."));
+      return;
     }
-    const active = list.querySelector(".actif") || list.lastElementChild;
-    if (active && !live.final) active.scrollIntoView({ block: "nearest" });
+    const id = this.idOf(node), kind = kindOf(node);
+    const head = el("header", `step-head k-${kind}`);
+    const title = el("div", "step-title");
+    title.append(el("span", `kind-chip k-${kind}`, KINDS[kind]), el("h3", "", frenchName(id)),
+      el("span", "step-time", node.t1 == null ? "en cours…" : secs((node.t1 - node.t0) * 1000)));
+    const nav = el("div", "step-nav");
+    const prev = el("button", "icon-button", "←"), next = el("button", "icon-button", "→");
+    prev.type = next.type = "button";
+    prev.title = "Action précédente (←)"; next.title = "Action suivante (→)";
+    prev.disabled = live.selected === 0; next.disabled = live.selected >= live.nodes.length - 1;
+    prev.addEventListener("click", () => live.move(-1)); next.addEventListener("click", () => live.move(1));
+    nav.append(el("span", "step-count", `${live.selected + 1} / ${live.nodes.length}`), prev, next);
+    title.append(nav);
+    head.append(title);
+    const line = headline(node);
+    head.append(el("p", "step-line", line || frenchHint(id)));
+    const tabs = el("div", "view-switch");
+    tabs.setAttribute("role", "tablist");
+    for (const [value, name] of VIEWS) {
+      const tab = el("button", this.view === value ? "active" : "", name);
+      tab.type = "button"; tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", String(this.view === value));
+      tab.addEventListener("click", () => { this.view = value; this.renderDetail(); });
+      tabs.append(tab);
+    }
+    const content = el("div", "step-body");
+    renderStep(content, node, this.view);
+    box.dataset.node = String(live.selected); box.dataset.view = this.view;
+    box.append(head, tabs, content);
+    if (sameNode) content.scrollTop = keep;
+  }
+
+  keyboard(event) {
+    if (!$("panel-graph") || $("panel-graph").hidden) return;
+    if (event.target.closest("input, textarea, select") || event.metaKey || event.ctrlKey || event.altKey) return;
+    const live = this.live;
+    const moves = { ArrowLeft: () => live.move(-1), ArrowUp: () => live.move(-1), ArrowRight: () => live.move(1), ArrowDown: () => live.move(1), Home: () => live.goto("start"), End: () => live.goto("end") };
+    const views = { 1: "changes", 2: "input", 3: "output", 4: "state" };
+    if (moves[event.key]) { event.preventDefault(); moves[event.key](); }
+    else if (views[event.key]) { this.view = views[event.key]; this.renderDetail(); }
   }
 
   setModels(items, value) { options($("graph-model"), items, value); }
