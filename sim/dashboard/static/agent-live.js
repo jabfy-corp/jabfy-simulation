@@ -4,7 +4,13 @@ export class AgentLive {
   constructor() {
     this.token = 0;
     this.listeners = [];
+    this.newConversation();
     this.reset();
+  }
+
+  /** Every request until the next call shares this id, so Core answers a follow-up (« oui ») in context. */
+  newConversation() {
+    this.conversation = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
   }
 
   reset() {
@@ -34,7 +40,7 @@ export class AgentLive {
     this.reset();
     const token = this.token;
     const response = await fetch("/api/ai/prompt/stream", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, prompt }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, prompt, conversation_id: this.conversation }),
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));

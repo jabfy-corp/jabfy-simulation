@@ -373,6 +373,9 @@ def test_prompt_stream_is_relayed_from_core_as_server_sent_events(house_api):
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.content == b"".join(frames)
     assert sent == [("/prompt/stream", {"model": "qwen4", "prompt": "salon"})]
+    body = {"model": "qwen4", "prompt": "oui", "conversation_id": "0123abcd"}
+    house_api.client.post("/api/ai/prompt/stream", json=body)
+    assert sent[-1] == ("/prompt/stream", body)
 
 
 def test_prompt_stream_is_guarded_like_prompt(house_api):

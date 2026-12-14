@@ -24,6 +24,17 @@ export class AIInspector {
     this.live.listeners.push(() => this.renderAnswer());
     $("ai-form").addEventListener("submit", (event) => { event.preventDefault(); this.send(); });
     $("ai-prompt").addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); this.send(); } });
+    $("new-conversation").addEventListener("click", () => this.newConversation());
+  }
+
+  /** The agent forgets the exchange: the next request starts a new conversation. */
+  newConversation() {
+    if (this.busy) return;
+    this.live.newConversation();
+    this.runId = null; this.run = null;
+    this.live.reset();
+    $("ai-prompt").value = "";
+    this.say("Nouvelle conversation : l’agent ne tient plus compte des échanges précédents.");
   }
 
   async open() { if (!this.loaded && !this.loading) await this.refresh(); }
@@ -61,6 +72,7 @@ export class AIInspector {
     if (revision !== undefined) this.revision = revision;
     const blocked = !this.modelsAvailable || this.busy || this.getDirty();
     $("ask-ai").disabled = blocked;
+    $("new-conversation").disabled = this.busy;
     this.graph?.setBusy(blocked, this.getDirty() ? "Enregistrez la maison avant d’envoyer une demande." : "");
     if (this.getDirty()) this.say("Enregistrez la maison avant d’envoyer une consigne.");
   }

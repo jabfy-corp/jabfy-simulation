@@ -220,6 +220,7 @@ body[data-mode="graph"] .tab-panel.graph-panel { max-height: none; min-height: 0
 .ai-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .ai-status { margin: 0; font-size: 11px; color: var(--muted); }
 .ai-actions .primary { padding: 10px 22px; font-size: 12px; }
+.ai-actions #new-conversation { margin-left: auto; }
 .ai-panel .feedback { margin: 0; }
 .ai-answer { border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
 .ai-wait { margin: 0; color: #8a6d0b; font-size: 13px; display: flex; align-items: center; gap: 9px; }

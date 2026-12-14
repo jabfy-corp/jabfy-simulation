@@ -67,6 +67,7 @@ class SensorInput(InputModel):
 class ProposalInput(InputModel):
     model: str = Field(min_length=1, max_length=200)
     prompt: str = Field(min_length=1, max_length=4000)
+    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{1,64}$")
 
 
 def same_origin(request: Request) -> None:
@@ -138,15 +139,15 @@ def create_app(runner: Any, *, home=None, store=None, runner_factory=None,
 
     @app.post("/api/ai/propose", dependencies=[Depends(same_origin)])
     def propose(body: ProposalInput):
-        return core.request("/simulation/propose", body.model_dump())
+        return core.request("/simulation/propose", body.model_dump(exclude_none=True))
 
     @app.post("/api/ai/prompt", status_code=202, dependencies=[Depends(same_origin)])
     def prompt(body: ProposalInput):
-        return core.request("/prompt", body.model_dump())
+        return core.request("/prompt", body.model_dump(exclude_none=True))
 
     @app.post("/api/ai/prompt/stream", dependencies=[Depends(same_origin)])
     def prompt_stream(body: ProposalInput):
-        return StreamingResponse(core.stream("/prompt/stream", body.model_dump()), media_type="text/event-stream",
+        return StreamingResponse(core.stream("/prompt/stream", body.model_dump(exclude_none=True)), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.get("/api/ai/runs/{run_id}")
