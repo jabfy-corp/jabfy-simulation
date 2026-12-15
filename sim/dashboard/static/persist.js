@@ -2,6 +2,8 @@
 
 export const CONVERSATION_KEY = "jabfy.agent.conversation";
 export const MODEL_KEY = "jabfy.agent.model";
+export const GRAPH_HEIGHT_KEY = "jabfy.panel.graph.height";
+export const GRAPH_COLLAPSED_KEY = "jabfy.panel.graph.collapsed";
 export const WIDTH_KEYS = { graph: "jabfy.panel.graph", ai: "jabfy.panel.ai" };
 const VERSION = 1;
 const MAX_TURNS = 30;

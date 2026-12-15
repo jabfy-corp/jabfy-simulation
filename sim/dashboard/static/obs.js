@@ -1,7 +1,7 @@
-/** Observation of one agent run: status, one-sentence summary, timeline and chosen-step detail. */
+/** Observation of one agent run: status, timeline and chosen-step detail. */
 import { $, el, text } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
-import { commandCounts, commandsLabel, verdictsOf, trackRows } from "./tracking.js";
+import { commandsLabel, verdictsOf, trackRows } from "./tracking.js";
 import { kindOf, KINDS, VIEWS, headline, renderStep, seconds as secs } from "./state-view.js";
 
 export const seconds = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -62,27 +62,6 @@ export class Observation {
     const status = $(`${this.p}-status`);
     status.dataset.mode = mode;
     text(status, message);
-    this.renderSummary();
-  }
-
-  /** One plain sentence: what the agent understood and what happened to the commands. */
-  renderSummary() {
-    const box = $(`${this.p}-summary`), live = this.live;
-    const final = live.final;
-    box.hidden = !final;
-    if (!final) return;
-    if (final.statut === "failed") { text(box, `Rien n’a été fait : ${final.erreur || final.message_final || "la demande a échoué"}.`); return; }
-    const state = live.last || {};
-    const plan = final.plan ?? state.plan;
-    const verdicts = final.verdicts || state.verdicts || [];
-    const { ok, confirm, refused, fail } = commandCounts(verdicts);
-    const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
-    let outcome;
-    if (!verdicts.length) outcome = "aucune commande envoyée à la maison";
-    else if (!confirm && !refused && !fail) outcome = `${plural(ok, "commande")} vérifiée${ok > 1 ? "s" : ""} et exécutée${ok > 1 ? "s" : ""}`;
-    else outcome = commandsLabel(verdicts).text;
-    const understood = plan?.demande_comprise ? `A compris : ${plan.demande_comprise}` : "Demande traitée";
-    box.replaceChildren(el("span", "", understood), el("b", "", ` → ${outcome}`));
   }
 
   /** Every kept turn, one under the other: question, summary, then its steps. The chosen turn and step are highlighted. */

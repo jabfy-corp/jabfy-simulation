@@ -27,7 +27,6 @@ assert.equal(live.view, "recu");
 new Observation(live, "home");
 assert.match(byId.get("home-status").textContent, /Prêt/);
 assert.match(byId.get("home-detail").textContent, /Envoyez une demande/);
-assert.equal(byId.get("home-summary").hidden, true);
 
 live.nodes = [{ name: "comprendre", path: [], t0: 1, t1: 2, error: null, input: {}, output: {}, state: {} }];
 live.selected = 0;
@@ -35,7 +34,6 @@ live.final = { statut: "done", t: 3, verdicts: [{ verdict: "ok" }] };
 live.listeners.forEach((f) => f());
 assert.match(byId.get("home-total").textContent, /1 étape/);
 assert.equal(byId.get("home-events").children.length, 1);
-assert.match(byId.get("home-summary").textContent, /1 commande vérifiée/);
 assert.equal(byId.get("graph-status").textContent, "", "le préfixe graph n'est pas touché par home");
 console.log("obs ok");
 process.exit(0);

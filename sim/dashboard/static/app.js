@@ -7,7 +7,7 @@ import { AIInspector } from "./ai.js";
 import { GraphView } from "./graph.js";
 import { Observation } from "./obs.js";
 import { $, el, text, clock } from "./ui.js";
-import { load as loadSaved, attach, WIDTH_KEYS, widthBounds, clampWidth, readNumber, writeValue } from "./persist.js";
+import { load as loadSaved, attach, WIDTH_KEYS, GRAPH_HEIGHT_KEY, GRAPH_COLLAPSED_KEY, widthBounds, clampWidth, readNumber, writeValue } from "./persist.js";
 import { makeResizable } from "./resize.js";
 
 let scene;
@@ -258,6 +258,48 @@ for (const [name, panel] of Object.entries(PANELS)) {
     commit: () => writeValue(storage, WIDTH_KEYS[name], width),
   });
   addEventListener("resize", () => { width = apply(width); });
+}
+
+{
+  const body = document.querySelector(".graph-body");
+  const canvas = $("graph-canvas");
+  const button = $("graph-collapse");
+  const apply = (value) => {
+    const max = Math.max(120, body.clientHeight - 200);
+    const height = clampWidth(value, 120, max, 280);
+    body.style.setProperty("--graph-h", `${height}px`);
+    body.dataset.sized = "true";
+    return height;
+  };
+  let height = readNumber(storage, GRAPH_HEIGHT_KEY);
+  if (height != null) height = apply(height);
+  makeResizable($("graph-split"), {
+    side: "bottom",
+    get: () => height ?? canvas.offsetHeight,
+    set: (value) => { height = apply(value); graph?.fit(); },
+    commit: () => writeValue(storage, GRAPH_HEIGHT_KEY, height),
+  });
+  const collapse = (collapsed) => {
+    body.dataset.collapsed = String(collapsed);
+    button.setAttribute("aria-expanded", String(!collapsed));
+    text(button, collapsed ? "Afficher le graphe" : "Replier le graphe");
+    if (!collapsed) requestAnimationFrame(() => graph?.fit());
+  };
+  collapse(readNumber(storage, GRAPH_COLLAPSED_KEY) === 1);
+  button.addEventListener("click", () => {
+    const collapsed = body.dataset.collapsed !== "true";
+    collapse(collapsed);
+    writeValue(storage, GRAPH_COLLAPSED_KEY, collapsed ? 1 : 0);
+  });
+  addEventListener("resize", () => { if (height != null) height = apply(height); });
+}
+
+{
+  const toggle = $("help-toggle"), help = $("navigation-help");
+  toggle.addEventListener("click", () => {
+    help.hidden = !help.hidden;
+    toggle.setAttribute("aria-expanded", String(!help.hidden));
+  });
 }
 
 async function start() {

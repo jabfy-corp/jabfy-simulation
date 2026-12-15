@@ -18,7 +18,7 @@
           <div class="scene-toolbar"><div class="segmented" aria-label="Mode de navigation"><button id="orbit-mode" class="active" aria-pressed="true">Vue d’ensemble</button><button id="visit-mode" aria-pressed="false">Visiter</button></div><button id="fit-view" class="quiet-button">Recentrer</button></div>
           <div id="scene" class="scene"><p class="scene-loading" id="scene-loading">Construction de la maison…</p></div>
           <div id="room-shortcuts" class="room-shortcuts" aria-label="Visiter une pièce"></div>
-          <div class="scene-caption"><span id="navigation-help">Glissez pour tourner · Molette pour zoomer · Cliquez sur un appareil</span><span class="live-label" id="scene-status">États en attente</span></div>
+          <div class="scene-caption"><button id="help-toggle" class="help-chip" type="button" aria-expanded="false" aria-controls="navigation-help" aria-label="Aide pour naviguer" title="Aide pour naviguer">?</button><span id="navigation-help" class="nav-help" hidden>Glissez pour tourner · Molette pour zoomer · Cliquez sur un appareil</span><span class="live-label" id="scene-status">États en attente</span></div>
           <div id="walk-pad" class="walk-pad" aria-label="Déplacement en visite" hidden><button data-walk="forward" aria-label="Avancer">↑</button><div><button data-walk="left" aria-label="Aller à gauche">←</button><button data-walk="back" aria-label="Reculer">↓</button><button data-walk="right" aria-label="Aller à droite">→</button></div></div>
           <div class="scene-empty" id="scene-empty" hidden><h2>Votre première pièce</h2><p>Ajoutez une pièce dans le panneau Maison, puis placez-y vos appareils.</p></div>
         </section>
@@ -72,11 +72,12 @@
         <div class="float-head"><div class="tabs" role="tablist" aria-label="Vues du graphe"><button id="gtab-steps" role="tab" aria-selected="true" data-gtab="steps">Étapes</button><button id="gtab-track" role="tab" aria-selected="false" data-gtab="track" tabindex="-1">Suivi d’état sur les tours</button></div><button class="close" type="button" data-close="graph" aria-label="Fermer">×</button></div>
         <div id="panel-graph" class="graph-panel">
           <div id="gpanel-steps" class="gpanel">
-            <div class="graph-bar"><p id="graph-status" class="graph-status" data-mode="repos" role="status">Chargement du graphe…</p><p id="graph-summary" class="graph-summary" role="status" hidden></p><p id="graph-feedback" class="feedback" role="status"></p></div>
+            <div class="graph-bar"><p id="graph-status" class="graph-status" data-mode="repos" role="status">Chargement du graphe…</p><button id="graph-collapse" class="quiet-button graph-collapse" type="button" aria-expanded="true" aria-controls="graph-canvas" title="Replier le graphe pour donner toute la hauteur aux états">Replier le graphe</button><p id="graph-feedback" class="feedback" role="status"></p></div>
             <div class="graph-body">
-              <div class="graph-canvas"><svg id="graph-svg" role="img" aria-label="Graphe de l’agent : les étapes par lesquelles passe une demande" preserveAspectRatio="xMidYMid meet"></svg>
+              <div id="graph-canvas" class="graph-canvas"><svg id="graph-svg" role="img" aria-label="Graphe de l’agent : les étapes par lesquelles passe une demande" preserveAspectRatio="xMidYMid meet"></svg>
                 <div class="graph-tools" role="group" aria-label="Zoom du graphe"><button id="graph-zoom-in" type="button" aria-label="Agrandir" title="Agrandir (molette)">+</button><button id="graph-zoom-out" type="button" aria-label="Réduire" title="Réduire (molette)">−</button><button id="graph-fit" type="button" title="Tout voir dans le cadre">Ajuster</button></div>
                 <p class="graph-legend"><span class="k-plein"></span>enchaînement <span class="k-cond"></span>choix de l’agent <span class="k-pris"></span>chemin parcouru</p></div>
+              <div id="graph-split" class="graph-split" role="separator" aria-orientation="horizontal" aria-label="Hauteur du graphe" tabindex="0" title="Glisser pour changer la hauteur du graphe"></div>
               <details class="graph-side">
                 <summary class="timeline-head"><h3>Tours de la conversation</h3><span id="graph-total" class="muted tiny"></span></summary>
                 <div id="graph-events" class="turn-list" role="listbox" aria-label="Tours et actions de l’agent, dans l’ordre" tabindex="0"></div>

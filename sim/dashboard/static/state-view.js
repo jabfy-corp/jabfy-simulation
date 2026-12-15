@@ -33,7 +33,7 @@ export function kindOf(node) {
 
 export function changedKeys(node) { return node.fields || []; }
 
-const clip = (text, max = 90) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const clip = (text, max = 240) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const argsText = (args) => Object.values(args || {}).map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v))).join(", ");
 
 /** One short line saying what the step did, from its real output. */
@@ -77,7 +77,12 @@ export function renderValue(value, other, depth = 0) {
     if (!value.length) return scalar("aucun", "v none");
     if (value.every((v) => v === null || typeof v !== "object")) {
       const box = el("div", "chips");
-      for (const v of value) box.append(el("span", "chip", String(v)));
+      const known = Array.isArray(other) ? other.map(String) : null;
+      for (const v of value) {
+        const chip = el("span", "chip", String(v));
+        if (known && !known.includes(String(v))) chip.classList.add("chg");
+        box.append(chip);
+      }
       return box;
     }
     const box = el("div", "cards");
@@ -98,9 +103,10 @@ function renderCard(item, other, depth) {
   const grid = el("dl", "kv");
   for (const [key, value] of Object.entries(item)) {
     if (key === titleKey) continue;
-    if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) continue;
     const counterpart = isObject(other) ? other[key] : undefined;
+    if (isEmpty(value) && (!isObject(other) || isEmpty(counterpart))) continue;
     const row = el("div", "kv-row");
+    if (isObject(other)) row.classList.add(same(value, counterpart) ? "inchange" : "chg-row");
     row.append(el("dt", "", label(key)), el("dd", "", ""));
     row.lastChild.append(renderValue(value, isObject(other) ? counterpart ?? null : undefined, depth + 1));
     grid.append(row);
@@ -191,7 +197,7 @@ function renderChanges(box, node) {
       section.append(renderValue(a.slice(b.length)));
       section.append(el("p", "foot", `${a.length - b.length} ajouté${a.length - b.length > 1 ? "s" : ""} à la liste (${a.length} au total)`));
     } else {
-      rows.push([FIELD_LABELS[key] || label(key), isEmpty(b) ? scalar("—", "v none") : renderValue(b), renderValue(a, b)]);
+      rows.push([FIELD_LABELS[key] || label(key), isEmpty(b) ? scalar("—", "v none") : renderValue(b, a), renderValue(a, b)]);
       continue;
     }
     box.append(section);
@@ -201,7 +207,7 @@ function renderChanges(box, node) {
 
 /** Fixed-width Champ / Avant / Après table: long values wrap inside their column instead of squeezing it. */
 function diffTable(rows) {
-  const table = el("table", "diff");
+  const table = el("table", `diff${rows.every(([, before]) => before.className.includes("none")) ? " avant-vide" : ""}`);
   const head = el("tr");
   for (const name of ["Champ", "Avant", "Après"]) head.append(el("th", "", name));
   const thead = el("thead");
@@ -247,4 +253,18 @@ export function renderStep(box, node, view) {
   else if (view === "input") renderFull(box, node.before, node, { markChanges: false });
   else if (view === "output") renderOutput(box, node);
   else renderFull(box, node.after, node, { markChanges: true });
+}
+
+/** "refus" when this step brought a new refused verdict, "echec" on an error or a new failed verdict, "" otherwise. */
+export function outcomeOf(node) {
+  if (node.error) return "echec";
+  const known = (node.before?.verdicts || []).length;
+  const added = (node.after?.verdicts || []).slice(known);
+  const kinds = added.map((v) => {
+    const word = String(v.verdict || v.status || v.decision || "");
+    if (/^refus|reject|den|block|interdit/i.test(word)) return "refus";
+    if (["echec", "invalide", "non_tentee"].includes(word)) return "echec";
+    return "";
+  });
+  return kinds.includes("refus") ? "refus" : kinds.includes("echec") ? "echec" : "";
 }
