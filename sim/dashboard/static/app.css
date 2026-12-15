@@ -409,3 +409,18 @@ table.diff td.chg { background: #e0eed0; border-radius: 0; }
 .cmd-pill[data-etat="confirm"] .cmd-dot { background: #e08a1e; }
 .cmd-pill[data-etat="fail"] { background: #f6d9d6; color: #8c2a20; }
 .cmd-pill[data-etat="fail"] .cmd-dot { background: #c9402f; }
+
+/* Retouches : aide de navigation discrète, graphe redimensionnable et repliable */
+.scene-caption { flex-direction: row; align-items: center; gap: 8px; max-width: 70vw; padding: 4px 12px 4px 4px; border-radius: 20px; font-size: .68rem; color: #718168; box-shadow: none; }
+.help-chip { pointer-events: auto; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: #fffef7e8; color: var(--green); font-size: .78rem; line-height: 1; cursor: pointer; }
+.help-chip:hover, .help-chip[aria-expanded="true"] { background: #dcebe1; }
+.nav-help { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-help[hidden] { display: none; }
+.live-label { font-size: .68rem; opacity: .85; }
+.graph-collapse { margin-left: auto; font-size: .78rem; white-space: nowrap; }
+.graph-body[data-sized="true"] .graph-canvas { flex: none; height: var(--graph-h); }
+.graph-body[data-collapsed="true"] .graph-canvas, .graph-body[data-collapsed="true"] .graph-split { display: none; }
+.graph-split { order: 0; flex: none; position: relative; height: 10px; margin: -4px 0; cursor: row-resize; touch-action: none; z-index: 2; }
+.graph-split::after { content: ""; position: absolute; left: 50%; top: 3px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: #c6c3b4; }
+.graph-split:hover::after, .graph-split.dragging::after, .graph-split:focus-visible::after { background: var(--green); }
+body:has(.graph-split.dragging) { user-select: none; cursor: row-resize; }

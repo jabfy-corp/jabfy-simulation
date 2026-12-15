@@ -1,16 +1,19 @@
-/** Drag handle on the edge of a side panel: pointer drag or arrow keys change its width, `commit` runs when the gesture ends. */
+/** Drag handle on the edge of a panel: pointer drag or arrow keys change its size, `commit` runs when the gesture ends. `side` is "right"/"left" (width) or "bottom" (height of the block above the handle). */
 export function makeResizable(handle, { side, get, set, commit, step = 24 }) {
-  const sign = side === "right" ? 1 : -1;
+  const vertical = side === "bottom";
+  const sign = side === "left" ? -1 : 1;
+  const coord = (event) => (vertical ? event.clientY : event.clientX);
+  const keys = vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
   let drag = null;
   handle.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
-    drag = { x: event.clientX, width: get() };
+    drag = { at: coord(event), size: get() };
     handle.setPointerCapture(event.pointerId);
     handle.classList.add("dragging");
     event.preventDefault();
   });
   handle.addEventListener("pointermove", (event) => {
-    if (drag) set(drag.width + sign * (event.clientX - drag.x));
+    if (drag) set(drag.size + sign * (coord(event) - drag.at));
   });
   const end = () => {
     if (!drag) return;
@@ -21,9 +24,9 @@ export function makeResizable(handle, { side, get, set, commit, step = 24 }) {
   handle.addEventListener("pointerup", end);
   handle.addEventListener("pointercancel", end);
   handle.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (!keys.includes(event.key)) return;
     event.preventDefault();
-    set(get() + (event.key === "ArrowRight" ? 1 : -1) * sign * step);
+    set(get() + (event.key === keys[1] ? 1 : -1) * sign * step);
     commit();
   });
 }
