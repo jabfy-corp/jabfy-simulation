@@ -40,4 +40,10 @@ assert.match(css, /table\.diff \.kv-row\s*\{[^}]*grid-template-columns:\s*minmax
 assert.match(css, /table\.diff \.nested\s*\{[^}]*margin-left:\s*0/);
 assert.match(css, /table\.diff\.avant-vide th:nth-child\(2\)/);
 assert.doesNotMatch(css, /\.v\s*\{[^}]*overflow-wrap:\s*anywhere/);
+// Un objet vide (ex. Paramètres {}) ne dessine plus un cadre vide ; les valeurs n'ont plus la marge par défaut de <dd>.
+const vide = { before: { courante: { action: "unlock", params: {} } }, after: { courante: null }, fields: ["courante"] };
+const box3 = new N("div");
+renderStep(box3, vide, "changes");
+assert.equal(box3.textContent.includes("Paramètres"), false);
+assert.match(css, /\.kv-row > dd\s*\{[^}]*margin:\s*0/);
 console.log("graphe-lisibilite ok");

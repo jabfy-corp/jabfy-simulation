@@ -98,7 +98,7 @@ function renderCard(item, other, depth) {
   const grid = el("dl", "kv");
   for (const [key, value] of Object.entries(item)) {
     if (key === titleKey) continue;
-    if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) continue;
+    if (isEmpty(value)) continue;
     const counterpart = isObject(other) ? other[key] : undefined;
     const row = el("div", "kv-row");
     row.append(el("dt", "", label(key)), el("dd", "", ""));

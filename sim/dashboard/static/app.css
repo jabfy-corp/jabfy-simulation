@@ -372,8 +372,8 @@ body:has(.resize-handle.dragging) { user-select: none; cursor: col-resize; }
 table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .8rem; }
 table.diff th, table.diff td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; overflow-wrap: break-word; }
 table.diff th { background: #f1efe5; font-weight: 650; }
-table.diff th:nth-child(1) { width: 34%; }
-table.diff th:nth-child(2), table.diff th:nth-child(3) { width: 33%; }
+table.diff th:nth-child(1) { width: 26%; }
+table.diff th:nth-child(2), table.diff th:nth-child(3) { width: 37%; }
 table.diff.avant-vide th:nth-child(1) { width: 24%; }
 table.diff.avant-vide th:nth-child(2) { width: 12%; }
 table.diff.avant-vide th:nth-child(3) { width: 64%; }
@@ -385,6 +385,7 @@ table.diff.track th:first-child { width: 22%; }
 table.diff td.chg { background: #e0eed0; border-radius: 0; }
 .kv-row { grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr); }
 .v { overflow-wrap: break-word; min-width: 0; }
+.kv-row > dd { margin: 0; min-width: 0; }
 .step-body { overflow-x: hidden; }
 
 @media (max-width: 900px) {
