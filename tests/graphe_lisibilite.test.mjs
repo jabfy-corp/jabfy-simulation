@@ -13,7 +13,7 @@ class N {
   find(cls) { const out = []; const walk = (n) => { for (const c of n.children) { if (c.className.split(" ").includes(cls)) out.push(c); walk(c); } }; walk(this); return out; }
 }
 globalThis.document = { createElement: (t) => new N(t) };
-const { headline, renderStep } = await import("../sim/dashboard/static/state-view.js");
+const { headline, renderStep, outcomeOf } = await import("../sim/dashboard/static/state-view.js");
 const css = readFileSync(new URL("../sim/dashboard/static/app.css", import.meta.url), "utf8");
 
 // Bug 3 : la phrase de l'étape n'est plus coupée au milieu d'un mot.
@@ -46,4 +46,31 @@ const box3 = new N("div");
 renderStep(box3, vide, "changes");
 assert.equal(box3.textContent.includes("Paramètres"), false);
 assert.match(css, /\.kv-row > dd\s*\{[^}]*margin:\s*0/);
+
+// Surlignage : seul ce qui change est marqué ; plan.ignores passe de [] à une valeur (étape « Trouve les appareils »).
+const trouve = {
+  before: { plan: { demande_comprise: "x", ignores: [], cibles: ["a"] } },
+  after: { plan: { demande_comprise: "x", ignores: ["coupe toutes les alarmes"], cibles: ["a"] } },
+  fields: ["plan"],
+};
+const box4 = new N("div");
+renderStep(box4, trouve, "changes");
+const marked = box4.find("chg").map((n) => n.textContent);
+assert.ok(marked.includes("coupe toutes les alarmes"), "le nouvel élément de liste est surligné");
+assert.equal(marked.includes("a"), false, "un élément inchangé n'est pas surligné");
+assert.ok(box4.textContent.split("ignores").length - 1 >= 2, "la ligne ignores apparaît aussi côté Avant (vide)");
+const inchangees = box4.find("inchange");
+assert.ok(inchangees.length >= 2, "les lignes inchangées sont marquées (atténuées)");
+assert.ok(inchangees.some((n) => n.textContent.includes("Demande comprise")));
+assert.match(css, /\.inchange\s*\{[^}]*opacity/);
+assert.match(css, /\.chip\.chg|\.chg\.chip/);
+
+// Pastille rouge : verdict refusé nouveau ou erreur.
+assert.equal(outcomeOf({ before: { verdicts: [] }, after: { verdicts: [{ verdict: "refusee" }] } }), "refus");
+assert.equal(outcomeOf({ before: { verdicts: [{ verdict: "refusee" }] }, after: { verdicts: [{ verdict: "refusee" }] } }), "", "ancien refus : pas de pastille");
+assert.equal(outcomeOf({ before: { verdicts: [] }, after: { verdicts: [{ verdict: "echec" }] } }), "echec");
+assert.equal(outcomeOf({ error: "boom", after: null }), "echec");
+assert.equal(outcomeOf({ before: {}, after: { verdicts: [{ verdict: "autorisee" }] } }), "");
+assert.match(css, /\.g-node\.refus/);
+assert.match(readFileSync(new URL("../sim/dashboard/static/graph.js", import.meta.url), "utf8"), /outcomeOf/);
 console.log("graphe-lisibilite ok");

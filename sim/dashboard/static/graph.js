@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { $, el, text } from "./ui.js";
 import { frenchName, frenchHint } from "./labels.js";
 import { nodeId, seconds } from "./obs.js";
+import { outcomeOf } from "./state-view.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const NW = 140, NH = 60, ROW = 16, PADX = 10, SIDE = 50, TITLE = 36, COLGAP = 22, MARGIN = 12, TOPLANE = 26, BOTLANE = 40, SAT = 34, STACK = 24;
@@ -272,6 +273,9 @@ export class GraphView {
       g.append(svg("text", { x: 10, y: box.h - 8, class: "g-time" }, ""), svg("g", { class: "g-count" }, undefined));
       const count = g.lastChild;
       count.append(svg("circle", { cx: box.w - 4, cy: 2, r: 12 }), svg("text", { x: box.w - 4, y: 6.5, "text-anchor": "middle" }, ""));
+      const alert = svg("g", { class: "g-alert" });
+      alert.append(svg("circle", { cx: box.w - 4, cy: box.h - 4, r: 9 }), svg("text", { x: box.w - 4, y: box.h, "text-anchor": "middle" }, "!"));
+      g.append(alert);
       g.addEventListener("click", () => this.pick(box.id));
       g.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); this.pick(box.id); } });
       nodeLayer.append(g);
@@ -361,7 +365,9 @@ export class GraphView {
       const running = visits.some((n) => n.t1 == null);
       const failed = visits.some((n) => n.error);
       const state = running ? "actif" : failed ? "erreur" : visits.length ? "fait" : "";
-      refs.g.setAttribute("class", `g-node ${state}${this.selectedId() === id ? " choisi" : ""}`);
+      const outcomes = visits.map(outcomeOf);
+      const alarm = outcomes.includes("refus") ? "refus" : outcomes.includes("echec") || failed ? "echec" : "";
+      refs.g.setAttribute("class", `g-node ${state}${alarm ? ` ${alarm}` : ""}${this.selectedId() === id ? " choisi" : ""}`);
       const total = visits.reduce((sum, n) => sum + ((n.t1 ?? now) - n.t0) * 1000, 0);
       text(refs.time, visits.length ? seconds(total) : "");
       text(refs.countText, `×${visits.length}`);

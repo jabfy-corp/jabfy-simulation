@@ -431,3 +431,12 @@ table.diff td.chg { background: #e0eed0; border-radius: 0; }
 .graph-split::after { content: ""; position: absolute; left: 50%; top: 3px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: #c6c3b4; }
 .graph-split:hover::after, .graph-split.dragging::after, .graph-split:focus-visible::after { background: var(--green); }
 body:has(.graph-split.dragging) { user-select: none; cursor: row-resize; }
+
+.chip.chg { background: #f3df8a; color: #4a3a00; font-weight: 650; }
+.kv-row.inchange { opacity: .5; }
+.kv-row.chg-row > dt { color: #6a4a00; font-weight: 650; }
+.g-alert { display: none; pointer-events: none; }
+.g-alert circle { fill: #c0392b; stroke: #fffef5; stroke-width: 2; }
+.g-alert text { fill: #fffef5; font-size: 13px; font-weight: 800; }
+.g-node.refus .g-alert, .g-node.echec .g-alert { display: block; }
+.g-node.refus rect, .g-node.echec rect { stroke: #c0392b; stroke-width: 2.4; }
