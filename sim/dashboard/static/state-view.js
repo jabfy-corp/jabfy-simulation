@@ -33,7 +33,7 @@ export function kindOf(node) {
 
 export function changedKeys(node) { return node.fields || []; }
 
-const clip = (text, max = 90) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const clip = (text, max = 240) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const argsText = (args) => Object.values(args || {}).map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v))).join(", ");
 
 /** One short line saying what the step did, from its real output. */
@@ -201,7 +201,7 @@ function renderChanges(box, node) {
 
 /** Fixed-width Champ / Avant / Après table: long values wrap inside their column instead of squeezing it. */
 function diffTable(rows) {
-  const table = el("table", "diff");
+  const table = el("table", `diff${rows.every(([, before]) => before.className.includes("none")) ? " avant-vide" : ""}`);
   const head = el("tr");
   for (const name of ["Champ", "Avant", "Après"]) head.append(el("th", "", name));
   const thead = el("thead");

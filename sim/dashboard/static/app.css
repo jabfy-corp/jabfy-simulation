@@ -223,7 +223,7 @@ body[data-offline="true"] .live-label { color: #9d7051; }
 .kv { display: flex; flex-direction: column; gap: 5px; }
 .kv-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
 .kv-row > span:first-child, .kv-row > b { color: var(--muted); font-size: 11px; font-weight: 500; }
-.v { overflow-wrap: anywhere; }
+.v { overflow-wrap: break-word; }
 .none { color: #a9b3a0; font-style: italic; }
 .field-block { margin-bottom: 12px; }
 .field-block > h4 { margin: 0 0 5px; font-size: 11px; color: var(--muted); font-weight: 650; }
@@ -370,15 +370,21 @@ body:has(.resize-handle.dragging) { user-select: none; cursor: col-resize; }
 .turns button[aria-pressed="true"], .turns button.active { background: var(--green); color: #fff; border-color: var(--green-d); }
 .track-box { flex: 1; overflow: auto; min-height: 0; }
 table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .8rem; }
-table.diff th, table.diff td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
+table.diff th, table.diff td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; overflow-wrap: break-word; }
 table.diff th { background: #f1efe5; font-weight: 650; }
 table.diff th:nth-child(1) { width: 34%; }
 table.diff th:nth-child(2), table.diff th:nth-child(3) { width: 33%; }
+table.diff.avant-vide th:nth-child(1) { width: 24%; }
+table.diff.avant-vide th:nth-child(2) { width: 12%; }
+table.diff.avant-vide th:nth-child(3) { width: 64%; }
+table.diff .kv-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+table.diff .card { padding: 5px 7px; }
+table.diff .nested { margin-left: 0; padding-left: 6px; }
 table.diff.track th:nth-child(n) { width: auto; }
 table.diff.track th:first-child { width: 22%; }
 table.diff td.chg { background: #e0eed0; border-radius: 0; }
 .kv-row { grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr); }
-.v { overflow-wrap: anywhere; min-width: 0; }
+.v { overflow-wrap: break-word; min-width: 0; }
 .step-body { overflow-x: hidden; }
 
 @media (max-width: 900px) {
